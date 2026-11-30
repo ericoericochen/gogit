@@ -6,6 +6,28 @@ Writing Git in Go
 
 Recompile cli binary when go files change.
 
+```bash
+air
 ```
-find . -name '*.go' | entr go build -o main ./cli
-```
+
+# Todos
+
+- init
+- hash-object
+- cat-file
+- add
+- commit
+- checkout
+
+--
+
+Intermediate
+
+- status
+- log
+
+--
+
+Advanced
+
+- rebase (without conflicts)

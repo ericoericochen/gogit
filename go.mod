@@ -1,4 +1,4 @@
-module github.com/ericoericochen/ggit
+module github.com/ericoericochen/gogit
 
 go 1.24.0
 

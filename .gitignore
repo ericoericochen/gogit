@@ -35,6 +35,9 @@ go.work.sum
 
 # .ggit
 .ggit
+.gogit
 
 # main binary
 main
+
+tmp/
