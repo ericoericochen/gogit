@@ -13,9 +13,10 @@ const (
 
 // An immutable object in the repository. It can be a blob, tree, or commit.
 // The object store is content addressable meaning that the object id is derived
-// from the hash of its content. The Bytes() method returns the bytes of the blob, tree
-// or commit without the header.
+// from the hash of its content.
 type Object interface {
+	// Bytes() returns the underlying bytes of the object stripped of the header
+	// Len() returns the length of bytes
 	ByteSequence
 	ID() string
 	ObjectType() ObjectType
@@ -62,16 +63,31 @@ func (o *gogitObject) internalObject() ByteSequence {
 	return object
 }
 
-func NewBlobObject(b []byte) Object {
-	// compute object id
-	blob := newBlob(b)
-	objectID := computeObjectID(ObjectTypeBlob, blob)
+func NewBlobObject(id string, blob Blob) Object {
+	if blob == nil {
+		panic("blob cannot be nil")
+	}
 	object := &gogitObject{
-		id:         objectID,
+		id:         id,
 		objectType: ObjectTypeBlob,
 		blob:       blob,
 	}
 	return object
+}
+
+func NewBlobObjectFromBytes(b []byte) Object {
+	// compute object id
+	blob := newBlob(b)
+	objectID := computeObjectID(ObjectTypeBlob, blob)
+	object := NewBlobObject(objectID, blob)
+	return object
+}
+
+// Convert an object to its encoded bytes.
+// The encoded bytes consist of a header + object's content.
+// The header has the shape "{type} {length}\0".
+func marshalObject(object Object) []byte {
+	return getObjectBytes(object.ObjectType(), object)
 }
 
 func getObjectBytes(objectType ObjectType, object ByteSequence) []byte {

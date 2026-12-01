@@ -1,16 +1,109 @@
 package gogit
 
 import (
+	"compress/zlib"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 )
 
 const GOGIT_DIRNAME = ".gogit"
+const OBJECTS_DIRNAME = "objects"
 
-type Repo interface{}
+type Repo interface {
+	Dir() string                         // directory of the repo, the parent directory of the ".gogit" folder
+	SaveObject(object Object) error      // save the object to the object store
+	GetObject(id string) (Object, error) // get the object from the object store by id
+}
 
-type gogitRepo struct{}
+// Implementation of Repo
+type gogitRepo struct {
+	dir string
+}
+
+func (r *gogitRepo) Dir() string {
+	return r.dir
+}
+
+func (r *gogitRepo) SaveObject(object Object) error {
+	// save the object at .gogit/objects/id[:2]/id[2:]
+	objectID := object.ID()
+	objectDir := filepath.Join(r.objectsDir(), objectID[:2])
+	objectPath := filepath.Join(objectDir, objectID[2:])
+	if err := os.MkdirAll(objectDir, 0755); err != nil {
+		return err
+	}
+
+	// zlib compress the object and write to the file
+	f, err := os.Create(objectPath)
+	if err != nil {
+		return err
+	}
+	encoded := marshalObject(object)
+	w := zlib.NewWriter(f)
+	defer w.Close()
+	if _, err := w.Write(encoded); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (r *gogitRepo) GetObject(id string) (Object, error) {
+	return nil, nil
+}
+
+// Private methods
+func (r *gogitRepo) internalDir() string {
+	return filepath.Join(r.dir, GOGIT_DIRNAME)
+}
+
+func (r *gogitRepo) objectsDir() string {
+	return filepath.Join(r.internalDir(), OBJECTS_DIRNAME)
+}
+
+var NoRepoAtPathError = errors.New("no repo at path error")
+
+// Get the current repository at the current working directory
+func NewRepoFromDir(path string) (Repo, error) {
+	if !isDir(path) {
+		return nil, NoRepoAtPathError
+	}
+	return newRepoFromDir(path)
+}
+
+// TODO: make this iterative
+func newRepoFromDir(path string) (Repo, error) {
+	// check if there is a .gogit directory
+	// if not recursively go to the parent dir until we get to the repo
+	// or we reach the root dir and there does not exist a repo
+	gogitDir := filepath.Join(path, GOGIT_DIRNAME)
+	gogitDirExists := isDir(gogitDir)
+
+	if !gogitDirExists {
+		if path == "/" {
+			return nil, NoRepoAtPathError
+		}
+		parentDir := filepath.Dir(path)
+		return newRepoFromDir(parentDir)
+	}
+
+	// initialize the repo
+	repo := &gogitRepo{
+		dir: path,
+	}
+
+	return repo, nil
+}
+
+func isDir(path string) bool {
+	info, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+	return info.IsDir()
+}
 
 func InitRepo() error {
 	// get the current working directory

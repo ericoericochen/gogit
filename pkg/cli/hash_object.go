@@ -1,12 +1,8 @@
 package cli
 
 import (
-	"bytes"
-	"crypto/sha1"
-	"encoding/hex"
 	"fmt"
 	"os"
-	"path/filepath"
 
 	"github.com/ericoericochen/gogit/internal/gogit"
 	"github.com/spf13/cobra"
@@ -28,46 +24,34 @@ func newHashObjectCmd() *cobra.Command {
 }
 
 func runHashObject(path string, write bool) error {
-	// check that the file exists
-	_, err := os.Stat(path)
+	// get the repository
+	cwd, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+	repo, err := gogit.NewRepoFromDir(cwd)
 	if err != nil {
 		return err
 	}
 
-	// compute the object hash by running sha1 on "blob " + length + "\0" + content
+	// check that the file exists
+	_, err = os.Stat(path)
+	if err != nil {
+		return err
+	}
+
+	// create the blob object
 	f, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
-	var objBuf bytes.Buffer
-	// write header + content
-	length := len(f)
-	header := fmt.Sprintf("blob %v\x00", length)
-	objBuf.Write([]byte(header))
-	objBuf.Write(f)
+	object := gogit.NewBlobObjectFromBytes(f)
+	fmt.Println(object.ID())
 
-	objectID := computeSha1Hash(objBuf.Bytes())
-	fmt.Println(objectID)
-
-	// save the object to the repository in loose files
+	// save the object to the object store
 	if write {
-		objectDirPath := filepath.Join(gogit.GOGIT_DIRNAME, "objects", objectID[:2])
-		objectFilePath := filepath.Join(objectDirPath, objectID[2:])
-		if err := os.MkdirAll(objectDirPath, 0755); err != nil {
-			return err
-		}
-
-		// TODO: zlib compress this
-		if err := os.WriteFile(objectFilePath, objBuf.Bytes(), 0644); err != nil {
-			return err
-		}
+		return repo.SaveObject(object)
 	}
 
 	return nil
-}
-
-func computeSha1Hash(b []byte) string {
-	hash := sha1.Sum(b)
-	s := hex.EncodeToString(hash[:])
-	return s
 }
