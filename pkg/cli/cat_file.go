@@ -1,10 +1,8 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 
 	"github.com/ericoericochen/gogit/internal/gogit"
 	"github.com/spf13/cobra"
@@ -24,24 +22,18 @@ func newCatFileCmd() *cobra.Command {
 }
 
 func runCatFile(objectID string) error {
-	objectFilePath := filepath.Join(gogit.GOGIT_DIRNAME, "objects", objectID[:2], objectID[2:])
-	f, err := os.ReadFile(objectFilePath)
+	cwd, err := os.Getwd()
 	if err != nil {
 		return err
 	}
-	// find the 0-byte
-	zeroByteIdx := -1
-	for i, b := range f {
-		if b == 0 {
-			zeroByteIdx = i
-			break
-		}
+	repo, err := gogit.NewRepoFromDir(cwd)
+	if err != nil {
+		return err
 	}
-	if zeroByteIdx == -1 {
-		return errors.New("Malformed blob file")
+	object, err := repo.GetObject(objectID)
+	if err != nil {
+		return err
 	}
-	// get the file contents
-	content := f[zeroByteIdx+1:]
-	fmt.Println(string(content))
+	fmt.Println(object)
 	return nil
 }

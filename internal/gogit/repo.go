@@ -4,6 +4,7 @@ import (
 	"compress/zlib"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 )
@@ -37,6 +38,7 @@ func (r *gogitRepo) SaveObject(object Object) error {
 
 	// zlib compress the object and write to the file
 	f, err := os.Create(objectPath)
+	defer f.Close()
 	if err != nil {
 		return err
 	}
@@ -51,7 +53,36 @@ func (r *gogitRepo) SaveObject(object Object) error {
 }
 
 func (r *gogitRepo) GetObject(id string) (Object, error) {
-	return nil, nil
+	objectPath := filepath.Join(r.objectsDir(), id[:2], id[2:])
+	f, err := os.Open(objectPath)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	reader, err := zlib.NewReader(f)
+	if err != nil {
+		return nil, err
+	}
+	defer reader.Close()
+	b, err := io.ReadAll(reader)
+	if err != nil {
+		return nil, err
+	}
+	// parse the bytes into an object
+	zeroByteIdx := -1
+	for i, b := range b {
+		if b == 0 {
+			zeroByteIdx = i
+			break
+		}
+	}
+	if zeroByteIdx == -1 {
+		return nil, errors.New("Malformed blob file")
+	}
+	// get the object's content
+	content := b[zeroByteIdx+1:]
+	object := NewBlobObject(id, newBlob(content))
+	return object, nil
 }
 
 // Private methods

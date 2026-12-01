@@ -18,6 +18,7 @@ type Object interface {
 	// Bytes() returns the underlying bytes of the object stripped of the header
 	// Len() returns the length of bytes
 	ByteSequence
+	fmt.Stringer
 	ID() string
 	ObjectType() ObjectType
 	Blob() Blob
@@ -30,6 +31,7 @@ type gogitObject struct {
 	blob       Blob
 }
 
+// Public Methods
 func (o *gogitObject) ID() string {
 	return o.id
 }
@@ -45,6 +47,13 @@ func (o *gogitObject) Blob() Blob {
 func (o *gogitObject) Bytes() []byte {
 	object := o.internalObject()
 	return object.Bytes()
+}
+
+func (o *gogitObject) String() string {
+	if o.objectType == ObjectTypeBlob {
+		return o.Blob().String()
+	}
+	return ""
 }
 
 func (o *gogitObject) Len() int {
