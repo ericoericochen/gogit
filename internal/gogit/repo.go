@@ -16,13 +16,16 @@ type Repo interface {
 	Dir() string                         // directory of the repo, the parent directory of the ".gogit" folder
 	SaveObject(object Object) error      // save the object to the object store
 	GetObject(id string) (Object, error) // get the object from the object store by id
+	AddToIndex(path string) error        // add a file to the index TODO: support multiple files
 }
 
 // Implementation of Repo
 type gogitRepo struct {
-	dir string
+	dir        string
+	indexStore *indexStore
 }
 
+// Public Methods
 func (r *gogitRepo) Dir() string {
 	return r.dir
 }
@@ -85,6 +88,30 @@ func (r *gogitRepo) GetObject(id string) (Object, error) {
 	return object, nil
 }
 
+func (r *gogitRepo) AddToIndex(path string) error {
+	// create the blob object
+	f, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	object := NewBlobObjectFromBytes(f)
+
+	// save the object to the object store
+	err = r.SaveObject(object)
+	if err != nil {
+		return err
+	}
+
+	// add the file to the index
+	file := indexedFile{
+		path: path,
+		id:   object.ID(),
+	}
+	r.indexStore.add(file)
+	err = r.indexStore.save()
+	return err
+}
+
 // Private methods
 func (r *gogitRepo) internalDir() string {
 	return filepath.Join(r.dir, GOGIT_DIRNAME)
@@ -121,8 +148,14 @@ func newRepoFromDir(path string) (Repo, error) {
 	}
 
 	// initialize the repo
+	indexPath := filepath.Join(path, GOGIT_DIRNAME, "index")
+	indexStore, err := newIndexStore(indexPath)
+	if err != nil {
+		return nil, err
+	}
 	repo := &gogitRepo{
-		dir: path,
+		dir:        path,
+		indexStore: indexStore,
 	}
 
 	return repo, nil
