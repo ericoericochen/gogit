@@ -47,6 +47,26 @@ func buildTreeGraphFromIndex(index []indexedFile) *treeGraph {
 			}
 		}
 
+		// create the objects refs
+		refs := []TreeObjectRef{}
+		for _, name := range names {
+			isFile := !strings.HasSuffix(name, "/")
+			if isFile {
+				file := filenamesToFile[name]
+				ref := TreeObjectRef{
+					Permission: "100644",
+					ObjectType: ObjectTypeBlob,
+					ObjectID:   file.objectID,
+					Name:       file.name,
+				}
+				refs = append(refs, ref)
+			} else {
+
+			}
+		}
+
+		fmt.Println("refs: ", refs)
+
 		fmt.Println("names: ", names)
 		fmt.Println("dirs: ", dirsToChildren)
 
