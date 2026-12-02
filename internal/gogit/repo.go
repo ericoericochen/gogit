@@ -17,6 +17,8 @@ type Repo interface {
 	SaveObject(object Object) error      // save the object to the object store
 	GetObject(id string) (Object, error) // get the object from the object store by id
 	AddToIndex(path string) error        // add a file to the index TODO: support multiple files
+	// Commit(string) error                 // make a commit
+	// GetBranch()
 }
 
 // Implementation of Repo
@@ -104,8 +106,9 @@ func (r *gogitRepo) AddToIndex(path string) error {
 
 	// add the file to the index
 	file := indexedFile{
-		path: path,
-		id:   object.ID(),
+		permission: "100644",
+		name:       path,
+		objectID:   object.ID(),
 	}
 	r.indexStore.add(file)
 	err = r.indexStore.save()

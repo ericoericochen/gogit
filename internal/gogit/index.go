@@ -9,20 +9,29 @@ import (
 )
 
 type indexStore struct {
-	path  string
-	files []indexedFile
+	path       string
+	nameToFile map[string]indexedFile
+	files      []string
 }
 
 type indexedFile struct {
-	path string // path to the file from the repo dir
-	id   string // sha hash of the blob
+	permission string // file permission
+	name       string // path to the file from the repo dir
+	objectID   string // sha hash of the blob
 }
 
 func (is *indexStore) add(f indexedFile) {
-	is.files = append(is.files, f)
-	slices.SortFunc(is.files, func(a, b indexedFile) int {
-		return cmp.Compare(a.path, b.path)
-	})
+	_, exists := is.nameToFile[f.name]
+	// save the file name to indexed file
+	is.nameToFile[f.name] = f
+	// add the file to the list of indexed files if not already
+	// there and sort in ascending order
+	if !exists {
+		is.files = append(is.files, f.name)
+		slices.SortFunc(is.files, func(a, b string) int {
+			return cmp.Compare(a, b)
+		})
+	}
 }
 
 func (is *indexStore) save() error {
@@ -32,7 +41,8 @@ func (is *indexStore) save() error {
 	}
 	defer file.Close()
 	for i, f := range is.files {
-		line := fmt.Sprintf("%v %v", f.path, f.id)
+		idxF := is.nameToFile[f]
+		line := fmt.Sprintf("%v %v    %v", idxF.permission, idxF.objectID, idxF.name)
 		if i != len(is.files)-1 {
 			line += "\n"
 		}
@@ -51,13 +61,25 @@ func newIndexStore(path string) (*indexStore, error) {
 		return nil, err
 	}
 	lines := strings.Split(string(data), "\n")
-	files := []indexedFile{}
-	for i := range lines {
-		fmt.Println(i)
+	nameToFile := map[string]indexedFile{}
+	files := []string{}
+	for _, line := range lines {
+		permission := line[:6]
+		objectID := line[7 : 7+40]
+		name := line[47+4:]
+		indexedFile := indexedFile{
+			permission: permission,
+			objectID:   objectID,
+			name:       name,
+		}
+		nameToFile[name] = indexedFile
+		files = append(files, name)
 	}
 	is := &indexStore{
-		path:  path,
-		files: files,
+		path:       path,
+		nameToFile: nameToFile,
+		files:      files,
 	}
+	fmt.Println(is)
 	return is, nil
 }

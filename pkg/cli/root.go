@@ -13,6 +13,7 @@ func NewRootCmd() *cobra.Command {
 	cmd.AddCommand(newHashObjectCmd())
 	cmd.AddCommand(newCatFileCmd())
 	cmd.AddCommand(newAddCmd())
+	cmd.AddCommand(newCommitCmd())
 
 	return cmd
 }
