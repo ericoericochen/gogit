@@ -9,6 +9,7 @@ type ObjectType string
 
 const (
 	ObjectTypeBlob ObjectType = "blob"
+	ObjectTypeTree ObjectType = "tree"
 )
 
 // An immutable object in the repository. It can be a blob, tree, or commit.
@@ -22,6 +23,7 @@ type Object interface {
 	ID() string
 	ObjectType() ObjectType
 	Blob() Blob
+	Tree() Tree
 }
 
 // Implementation of Object interface
@@ -29,6 +31,7 @@ type gogitObject struct {
 	id         string
 	objectType ObjectType
 	blob       Blob
+	tree       Tree
 }
 
 // Public Methods
@@ -42,6 +45,10 @@ func (o *gogitObject) ObjectType() ObjectType {
 
 func (o *gogitObject) Blob() Blob {
 	return o.blob
+}
+
+func (o *gogitObject) Tree() Tree {
+	return o.tree
 }
 
 func (o *gogitObject) Bytes() []byte {
@@ -68,6 +75,11 @@ func (o *gogitObject) internalObject() ByteSequence {
 		{
 			object = o.blob
 		}
+
+	case ObjectTypeTree:
+		{
+			object = o.tree
+		}
 	}
 	return object
 }
@@ -89,6 +101,20 @@ func NewBlobObjectFromBytes(b []byte) Object {
 	blob := newBlob(b)
 	objectID := computeObjectID(ObjectTypeBlob, blob)
 	object := NewBlobObject(objectID, blob)
+	return object
+}
+
+// Constructors
+func NewTreeObject(tree Tree, objectID *string) Object {
+	if objectID == nil {
+		id := computeObjectID(ObjectTypeTree, tree)
+		objectID = &id
+	}
+	object := &gogitObject{
+		id:         *objectID,
+		objectType: ObjectTypeTree,
+		tree:       tree,
+	}
 	return object
 }
 

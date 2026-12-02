@@ -17,7 +17,7 @@ type Repo interface {
 	SaveObject(object Object) error      // save the object to the object store
 	GetObject(id string) (Object, error) // get the object from the object store by id
 	AddToIndex(path string) error        // add a file to the index TODO: support multiple files
-	// Commit(string) error                 // make a commit
+	Commit(message string) error         // make a commit
 	// GetBranch()
 }
 
@@ -113,6 +113,24 @@ func (r *gogitRepo) AddToIndex(path string) error {
 	r.indexStore.add(file)
 	err = r.indexStore.save()
 	return err
+}
+
+func (r *gogitRepo) Commit(message string) error {
+	fmt.Println("message: ", message)
+
+	// construct tree graph
+	index := r.indexStore.getIndexedFiles()
+	treeGraph := buildTreeGraphFromIndex(index)
+	fmt.Println("tree graph: ")
+	fmt.Println(treeGraph)
+
+	// create tree objects and save them
+
+	// create commit object and save it
+
+	// update the branch ref to point to the latest commit
+
+	return nil
 }
 
 // Private methods

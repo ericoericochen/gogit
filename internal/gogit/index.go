@@ -34,6 +34,15 @@ func (is *indexStore) add(f indexedFile) {
 	}
 }
 
+func (is *indexStore) getIndexedFiles() []indexedFile {
+	indexFiles := []indexedFile{}
+	for _, f := range is.files {
+		indexFile := is.nameToFile[f]
+		indexFiles = append(indexFiles, indexFile)
+	}
+	return indexFiles
+}
+
 func (is *indexStore) save() error {
 	file, err := os.Create(is.path)
 	if err != nil {
@@ -80,6 +89,5 @@ func newIndexStore(path string) (*indexStore, error) {
 		nameToFile: nameToFile,
 		files:      files,
 	}
-	fmt.Println(is)
 	return is, nil
 }
