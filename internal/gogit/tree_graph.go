@@ -1,7 +1,6 @@
 package gogit
 
 import (
-	"fmt"
 	"strings"
 )
 
@@ -13,9 +12,10 @@ type treeGraph struct {
 // Build tree graph from index.
 // The index is a sorted list of files by name in ascending order.
 func buildTreeGraphFromIndex(index []indexedFile) *treeGraph {
-	var buildTreeHelper func(index []indexedFile) string
+	trees := map[string]Tree{}
+	var buildTreeHelper func(index []indexedFile) Tree
 
-	buildTreeHelper = func(index []indexedFile) string {
+	buildTreeHelper = func(index []indexedFile) Tree {
 		filenamesToFile := map[string]indexedFile{}
 		dirsToChildren := map[string][]indexedFile{}
 		names := []string{}
@@ -55,27 +55,37 @@ func buildTreeGraphFromIndex(index []indexedFile) *treeGraph {
 				file := filenamesToFile[name]
 				ref := TreeObjectRef{
 					Permission: "100644",
-					ObjectType: ObjectTypeBlob,
+					ObjectType: BlobType,
 					ObjectID:   file.objectID,
 					Name:       file.name,
 				}
 				refs = append(refs, ref)
 			} else {
-
+				// directory
+				// recursively build the tree
+				subIndex := dirsToChildren[name]
+				subTree := buildTreeHelper(subIndex)
+				dir, _ := strings.CutSuffix(name, "/")
+				ref := TreeObjectRef{
+					Permission: "040000",
+					ObjectType: TreeType,
+					ObjectID:   subTree.ID(),
+					Name:       dir,
+				}
+				refs = append(refs, ref)
 			}
 		}
-
-		fmt.Println("refs: ", refs)
-
-		fmt.Println("names: ", names)
-		fmt.Println("dirs: ", dirsToChildren)
-
-		return ""
+		tree := NewTree(refs)
+		trees[tree.ID()] = tree
+		return tree
 	}
 
-	buildTreeHelper(index)
+	tree := buildTreeHelper(index)
 
-	return nil
+	return &treeGraph{
+		rootObjectID: tree.ID(),
+		trees:        trees,
+	}
 }
 
 func traverseTreeGraph() {

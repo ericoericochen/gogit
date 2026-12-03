@@ -41,11 +41,11 @@ func runHashObject(path string, write bool) error {
 	}
 
 	// create the blob object
-	f, err := os.ReadFile(path)
+	bytes, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
-	object := gogit.NewBlobObjectFromBytes(f)
+	object := gogit.NewBlob(bytes)
 	fmt.Println(object.ID())
 
 	// save the object to the object store

@@ -86,7 +86,7 @@ func (r *gogitRepo) GetObject(id string) (Object, error) {
 	}
 	// get the object's content
 	content := b[zeroByteIdx+1:]
-	object := NewBlobObject(id, newBlob(content))
+	object := NewBlob(content)
 	return object, nil
 }
 
@@ -96,7 +96,7 @@ func (r *gogitRepo) AddToIndex(path string) error {
 	if err != nil {
 		return err
 	}
-	object := NewBlobObjectFromBytes(f)
+	object := NewBlob(f)
 
 	// save the object to the object store
 	err = r.SaveObject(object)
@@ -121,10 +121,11 @@ func (r *gogitRepo) Commit(message string) error {
 	// construct tree graph
 	index := r.indexStore.getIndexedFiles()
 	treeGraph := buildTreeGraphFromIndex(index)
-	fmt.Println("tree graph: ")
-	fmt.Println(treeGraph)
 
-	// create tree objects and save them
+	// save all the tree objects
+	for _, tree := range treeGraph.trees {
+		r.SaveObject(tree)
+	}
 
 	// create commit object and save it
 

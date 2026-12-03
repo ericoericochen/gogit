@@ -1,31 +1,39 @@
 package gogit
 
-import (
-	"fmt"
-	"slices"
-)
-
+// Blob contains the file bytes.
 type Blob interface {
-	ByteSequence
-	fmt.Stringer
+	Object
 }
 
-type gogitBlob struct {
+type blobObject struct {
+	id    string
 	bytes []byte
 }
 
-func (b *gogitBlob) Bytes() []byte {
-	return slices.Clone(b.bytes)
+func (b *blobObject) ID() string {
+	return b.id
 }
 
-func (b *gogitBlob) Len() int {
-	return len(b.bytes)
+func (b *blobObject) ObjectType() ObjectType {
+	return BlobType
 }
 
-func (b *gogitBlob) String() string {
+func (b *blobObject) Bytes() []byte {
+	return b.bytes
+}
+
+func (b *blobObject) String() string {
 	return string(b.bytes)
 }
 
-func newBlob(b []byte) Blob {
-	return &gogitBlob{bytes: b}
+func NewBlob(bytes []byte) Blob {
+	objectID := computeObjectID(BlobType, bytes)
+	return NewVerifiedBlob(objectID, bytes)
+}
+
+func NewVerifiedBlob(objectId string, bytes []byte) Blob {
+	return &blobObject{
+		id:    objectId,
+		bytes: bytes,
+	}
 }

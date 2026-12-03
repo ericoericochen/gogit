@@ -1,52 +1,66 @@
 package gogit
 
-import (
-	"cmp"
-	"slices"
-)
+import "fmt"
 
+// A tree represents a directory. It points to blobs (files) and other
+// trees (sub directories)
 type Tree interface {
-	ByteSequence
+	Object
 	Objects() []TreeObjectRef
 }
 
 // A child pointer in the tree. Points to a blob or another tree.
 type TreeObjectRef struct {
-	Permission string
-	ObjectType ObjectType
-	ObjectID   string
-	Name       string
+	Permission string     // 100644, 100755, 040000
+	ObjectType ObjectType // must be blob or tree
+	ObjectID   string     // object id
+	Name       string     // name of the file or directory
 }
 
-type gogitTree struct {
+type treeObject struct {
+	id      string
 	objects []TreeObjectRef
 }
 
-func (t *gogitTree) Objects() []TreeObjectRef {
+func (t *treeObject) ID() string {
+	return t.id
+}
+
+func (t *treeObject) ObjectType() ObjectType {
+	return TreeType
+}
+
+func (t *treeObject) Objects() []TreeObjectRef {
 	return t.objects
 }
 
-func (t *gogitTree) string() string {
+func (t *treeObject) String() string {
 	s := ""
-	// for _, object := range t.objects {
-
-	// }
+	for i, object := range t.objects {
+		s += fmt.Sprintf("%v %v %v    %v", object.Permission, object.ObjectType, object.ObjectID, object.Name)
+		if i != len(t.objects)-1 {
+			s += "\n"
+		}
+	}
 	return s
 }
 
-func (t *gogitTree) Bytes() []byte {
-	return []byte(t.string())
+func (t *treeObject) Bytes() []byte {
+	return []byte(t.String())
 }
 
-func (t *gogitTree) Len() int {
-	return 0
-}
-
-func newTree(objects []TreeObjectRef) Tree {
-	objects = slices.Clone(objects)
-	slices.SortFunc(objects, func(a, b TreeObjectRef) int {
-		return cmp.Compare(a.Name, b.Name)
-	})
-	tree := &gogitTree{objects: objects}
+func NewTree(objects []TreeObjectRef) Tree {
+	tree := &treeObject{
+		objects: objects,
+	}
+	objectID := computeObjectID(TreeType, tree.Bytes())
+	tree.id = objectID
 	return tree
+}
+
+func NewVerifiedTree(objectID string, objects []TreeObjectRef) Tree {
+	return &treeObject{
+		id:      objectID,
+		objects: objects,
+	}
 }
