@@ -8,8 +8,9 @@ import (
 type ObjectType string
 
 const (
-	BlobType ObjectType = "blob"
-	TreeType ObjectType = "tree"
+	BlobType   ObjectType = "blob"
+	TreeType   ObjectType = "tree"
+	CommitType ObjectType = "commit"
 )
 
 // An immutable object in the repository. It can be a blob, tree, or commit.

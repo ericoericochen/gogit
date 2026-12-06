@@ -5,12 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 const GOGIT_DIRNAME = ".gogit"
 const OBJECTS_DIRNAME = "objects"
+const REFS_HEADS_DIRNAME = "refs/heads"
 
 type Repo interface {
 	Dir() string                         // directory of the repo, the parent directory of the ".gogit" folder
@@ -18,7 +21,6 @@ type Repo interface {
 	GetObject(id string) (Object, error) // get the object from the object store by id
 	AddToIndex(path string) error        // add a file to the index TODO: support multiple files
 	Commit(message string) error         // make a commit
-	// GetBranch()
 }
 
 // Implementation of Repo
@@ -127,7 +129,45 @@ func (r *gogitRepo) Commit(message string) error {
 		r.SaveObject(tree)
 	}
 
+	// read the previous commit object id
+	var parent []string
+	refFilePath := filepath.Join(r.refsDir(), "main")
+	refBytes, err := os.ReadFile(refFilePath)
+	if err == nil {
+		parent = append(parent, string(refBytes))
+	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+
 	// create commit object and save it
+	// get the previous commit object id
+	timestamp := time.Now()
+	author := Author{
+		Name:      "Eric Chen",
+		Email:     "ericchen9025@gmail.com",
+		Timestamp: timestamp,
+	}
+	committer := Author{
+		Name:      "Eric Chen",
+		Email:     "ericchen9025@gmail.com",
+		Timestamp: timestamp,
+	}
+	commitArgs := &CommitArgs{
+		Tree:     treeGraph.rootObjectID,
+		Parent:   parent,
+		Author:   author,
+		Commiter: committer,
+		Message:  message,
+	}
+	commit := NewCommit(commitArgs)
+	fmt.Println(commit.ID())
+
+	// save the commit object
+	err = r.SaveObject(commit)
+	if err != nil {
+		return err
+	}
 
 	// update the branch ref to point to the latest commit
 
@@ -141,6 +181,10 @@ func (r *gogitRepo) internalDir() string {
 
 func (r *gogitRepo) objectsDir() string {
 	return filepath.Join(r.internalDir(), OBJECTS_DIRNAME)
+}
+
+func (r *gogitRepo) refsDir() string {
+	return filepath.Join(r.internalDir(), REFS_HEADS_DIRNAME)
 }
 
 var NoRepoAtPathError = errors.New("no repo at path error")
