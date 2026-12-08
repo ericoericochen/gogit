@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -169,7 +170,16 @@ func (r *gogitRepo) Commit(message string) error {
 		return err
 	}
 
+	// get the current branch
+	branch, err := r.getCurrentBranch()
+	if err != nil {
+		return err
+	}
+
 	// update the branch ref to point to the latest commit
+	err = r.setCommitIdOnBranch(branch, commit.ID())
+
+	// clear the index
 
 	return nil
 }
@@ -185,6 +195,24 @@ func (r *gogitRepo) objectsDir() string {
 
 func (r *gogitRepo) refsDir() string {
 	return filepath.Join(r.internalDir(), REFS_HEADS_DIRNAME)
+}
+
+func (r *gogitRepo) getCurrentBranch() (string, error) {
+	headPath := filepath.Join(r.internalDir(), "HEAD")
+	data, err := os.ReadFile(headPath)
+	if err != nil {
+		return "", err
+	}
+	ref := string(data)
+	parts := strings.Split(ref, "/")
+	branch := strings.TrimSpace(parts[len(parts)-1])
+	return branch, nil
+}
+
+func (r *gogitRepo) setCommitIdOnBranch(branch string, commitId string) error {
+	branchPath := filepath.Join(r.refsDir(), branch)
+	err := os.WriteFile(branchPath, []byte(commitId), 0644)
+	return err
 }
 
 var NoRepoAtPathError = errors.New("no repo at path error")

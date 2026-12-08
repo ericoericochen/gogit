@@ -25,6 +25,12 @@ type Object interface {
 	Bytes() []byte
 }
 
+// TODO: ObjectData interface
+// type ObjectData interface {
+// 	fmt.Stringer
+// 	Bytes() []byte
+// }
+
 // Convert an object to its encoded bytes.
 // The encoded bytes consist of a header + object's content.
 // The header has the shape "{type} {length}\0".
