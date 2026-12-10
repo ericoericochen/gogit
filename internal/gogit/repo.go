@@ -119,8 +119,6 @@ func (r *gogitRepo) AddToIndex(path string) error {
 }
 
 func (r *gogitRepo) Commit(message string) error {
-	fmt.Println("message: ", message)
-
 	// construct tree graph
 	index := r.indexStore.getIndexedFiles()
 	treeGraph := buildTreeGraphFromIndex(index)
@@ -178,8 +176,9 @@ func (r *gogitRepo) Commit(message string) error {
 
 	// update the branch ref to point to the latest commit
 	err = r.setCommitIdOnBranch(branch, commit.ID())
-
-	// clear the index
+	if err != nil {
+		return err
+	}
 
 	return nil
 }

@@ -12,12 +12,13 @@ air
 
 # Todos
 
-- init
-- hash-object
-- cat-file
+- init x
+- hash-object x
+- cat-file (need to work with commit and tree)
 - add
 - commit
 - checkout
+- branch
 
 --
 

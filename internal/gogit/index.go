@@ -63,6 +63,11 @@ func (is *indexStore) save() error {
 	return nil
 }
 
+func (is *indexStore) clear() error {
+	err := os.WriteFile(is.path, []byte(""), 0644)
+	return err
+}
+
 func newIndexStore(path string) (*indexStore, error) {
 	// load the index into memory
 	data, err := os.ReadFile(path)
