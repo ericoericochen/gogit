@@ -14,6 +14,7 @@ func NewRootCmd() *cobra.Command {
 	cmd.AddCommand(newCatFileCmd())
 	cmd.AddCommand(newAddCmd())
 	cmd.AddCommand(newCommitCmd())
+	cmd.AddCommand(newBranchCmd())
 
 	return cmd
 }

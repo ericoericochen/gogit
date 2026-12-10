@@ -19,6 +19,7 @@ air
 - commit
 - checkout
 - branch
+- switch
 
 --
 

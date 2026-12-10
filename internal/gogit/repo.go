@@ -22,6 +22,7 @@ type Repo interface {
 	GetObject(id string) (Object, error) // get the object from the object store by id
 	AddToIndex(path string) error        // add a file to the index TODO: support multiple files
 	Commit(message string) error         // make a commit
+	GetCurrentBranch() (Branch, error)
 }
 
 // Implementation of Repo
@@ -183,6 +184,24 @@ func (r *gogitRepo) Commit(message string) error {
 	return nil
 }
 
+func (r *gogitRepo) GetCurrentBranch() (Branch, error) {
+	headPath := filepath.Join(r.internalDir(), "HEAD")
+	data, err := os.ReadFile(headPath)
+	if err != nil {
+		return nil, err
+	}
+	ref := string(data)
+	if strings.HasPrefix(ref, "ref: refs/heads/") {
+		name := strings.TrimSpace(ref[16:])
+		commitID, err := r.getCommitIDForBranch(name)
+		if err != nil {
+			return nil, err
+		}
+		return NewBranch(name, commitID), nil
+	}
+	return nil, nil
+}
+
 // Private methods
 func (r *gogitRepo) internalDir() string {
 	return filepath.Join(r.dir, GOGIT_DIRNAME)
@@ -206,6 +225,16 @@ func (r *gogitRepo) getCurrentBranch() (string, error) {
 	parts := strings.Split(ref, "/")
 	branch := strings.TrimSpace(parts[len(parts)-1])
 	return branch, nil
+}
+
+func (r *gogitRepo) getCommitIDForBranch(name string) (string, error) {
+	refPath := filepath.Join(r.refsDir(), name)
+	data, err := os.ReadFile(refPath)
+	if err != nil {
+		return "", err
+	}
+	commitID := string(data)
+	return commitID, nil
 }
 
 func (r *gogitRepo) setCommitIdOnBranch(branch string, commitId string) error {
