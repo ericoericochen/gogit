@@ -26,17 +26,17 @@ type Repo interface {
 }
 
 // Implementation of Repo
-type gogitRepo struct {
+type gitRepo struct {
 	dir        string
 	indexStore *indexStore
 }
 
 // Public Methods
-func (r *gogitRepo) Dir() string {
+func (r *gitRepo) Dir() string {
 	return r.dir
 }
 
-func (r *gogitRepo) SaveObject(object Object) error {
+func (r *gitRepo) SaveObject(object Object) error {
 	// save the object at .gogit/objects/id[:2]/id[2:]
 	objectID := object.ID()
 	objectDir := filepath.Join(r.objectsDir(), objectID[:2])
@@ -61,7 +61,7 @@ func (r *gogitRepo) SaveObject(object Object) error {
 	return nil
 }
 
-func (r *gogitRepo) GetObject(id string) (Object, error) {
+func (r *gitRepo) GetObject(id string) (Object, error) {
 	objectPath := filepath.Join(r.objectsDir(), id[:2], id[2:])
 	f, err := os.Open(objectPath)
 	if err != nil {
@@ -94,7 +94,7 @@ func (r *gogitRepo) GetObject(id string) (Object, error) {
 	return object, nil
 }
 
-func (r *gogitRepo) AddToIndex(path string) error {
+func (r *gitRepo) AddToIndex(path string) error {
 	// create the blob object
 	f, err := os.ReadFile(path)
 	if err != nil {
@@ -119,7 +119,7 @@ func (r *gogitRepo) AddToIndex(path string) error {
 	return err
 }
 
-func (r *gogitRepo) Commit(message string) error {
+func (r *gitRepo) Commit(message string) error {
 	// construct tree graph
 	index := r.indexStore.getIndexedFiles()
 	treeGraph := buildTreeGraphFromIndex(index)
@@ -183,7 +183,7 @@ func (r *gogitRepo) Commit(message string) error {
 	return nil
 }
 
-func (r *gogitRepo) GetCurrentBranch() (Branch, error) {
+func (r *gitRepo) GetCurrentBranch() (Branch, error) {
 	headPath := filepath.Join(r.internalDir(), "HEAD")
 	data, err := os.ReadFile(headPath)
 	if err != nil {
@@ -202,19 +202,19 @@ func (r *gogitRepo) GetCurrentBranch() (Branch, error) {
 }
 
 // Private methods
-func (r *gogitRepo) internalDir() string {
+func (r *gitRepo) internalDir() string {
 	return filepath.Join(r.dir, GOGIT_DIRNAME)
 }
 
-func (r *gogitRepo) objectsDir() string {
+func (r *gitRepo) objectsDir() string {
 	return filepath.Join(r.internalDir(), OBJECTS_DIRNAME)
 }
 
-func (r *gogitRepo) refsDir() string {
+func (r *gitRepo) refsDir() string {
 	return filepath.Join(r.internalDir(), REFS_HEADS_DIRNAME)
 }
 
-func (r *gogitRepo) getCurrentBranch() (string, error) {
+func (r *gitRepo) getCurrentBranch() (string, error) {
 	headPath := filepath.Join(r.internalDir(), "HEAD")
 	data, err := os.ReadFile(headPath)
 	if err != nil {
@@ -226,7 +226,7 @@ func (r *gogitRepo) getCurrentBranch() (string, error) {
 	return branch, nil
 }
 
-func (r *gogitRepo) getCommitIDForBranch(name string) (string, error) {
+func (r *gitRepo) getCommitIDForBranch(name string) (string, error) {
 	refPath := filepath.Join(r.refsDir(), name)
 	data, err := os.ReadFile(refPath)
 	if err != nil {
@@ -236,7 +236,7 @@ func (r *gogitRepo) getCommitIDForBranch(name string) (string, error) {
 	return commitID, nil
 }
 
-func (r *gogitRepo) setCommitIdOnBranch(branch string, commitId string) error {
+func (r *gitRepo) setCommitIdOnBranch(branch string, commitId string) error {
 	branchPath := filepath.Join(r.refsDir(), branch)
 	err := os.WriteFile(branchPath, []byte(commitId), 0644)
 	return err
@@ -274,7 +274,7 @@ func newRepoFromDir(path string) (Repo, error) {
 	if err != nil {
 		return nil, err
 	}
-	repo := &gogitRepo{
+	repo := &gitRepo{
 		dir:        path,
 		indexStore: indexStore,
 	}
