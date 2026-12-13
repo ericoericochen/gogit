@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/ericoericochen/gogit/internal/gogit"
+	"github.com/ericoericochen/gogit/pkg/git"
 	"github.com/spf13/cobra"
 )
 
@@ -22,7 +22,7 @@ func runBranchCmd(cmd *cobra.Command, args []string) {
 	if err != nil {
 		panic(err)
 	}
-	repo, err := gogit.NewRepoFromDir(cwd)
+	repo, err := git.NewRepoFromDir(cwd)
 	branch, err := repo.GetCurrentBranch()
 	if branch != nil {
 		fmt.Println(branch.Name())

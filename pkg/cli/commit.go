@@ -3,7 +3,7 @@ package cli
 import (
 	"os"
 
-	"github.com/ericoericochen/gogit/internal/gogit"
+	"github.com/ericoericochen/gogit/pkg/git"
 	"github.com/spf13/cobra"
 )
 
@@ -26,7 +26,7 @@ func runCommit(message string) error {
 	if err != nil {
 		return err
 	}
-	repo, err := gogit.NewRepoFromDir(cwd)
+	repo, err := git.NewRepoFromDir(cwd)
 	if err != nil {
 		return err
 	}

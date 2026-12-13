@@ -1,4 +1,4 @@
-package gogit
+package git
 
 // Blob contains the file bytes.
 type Blob interface {

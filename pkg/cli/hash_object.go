@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/ericoericochen/gogit/internal/gogit"
+	"github.com/ericoericochen/gogit/pkg/git"
 	"github.com/spf13/cobra"
 )
 
@@ -29,7 +29,7 @@ func runHashObject(path string, write bool) error {
 	if err != nil {
 		return err
 	}
-	repo, err := gogit.NewRepoFromDir(cwd)
+	repo, err := git.NewRepoFromDir(cwd)
 	if err != nil {
 		return err
 	}
@@ -45,7 +45,7 @@ func runHashObject(path string, write bool) error {
 	if err != nil {
 		return err
 	}
-	object := gogit.NewBlob(&gogit.BlobData{Data: bytes})
+	object := git.NewBlob(&git.BlobData{Data: bytes})
 	fmt.Println(object.ID())
 
 	// save the object to the object store
