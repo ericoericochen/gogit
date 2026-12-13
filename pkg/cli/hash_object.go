@@ -45,7 +45,7 @@ func runHashObject(path string, write bool) error {
 	if err != nil {
 		return err
 	}
-	object := gogit.NewBlob(bytes)
+	object := gogit.NewBlob(&gogit.BlobData{Data: bytes})
 	fmt.Println(object.ID())
 
 	// save the object to the object store

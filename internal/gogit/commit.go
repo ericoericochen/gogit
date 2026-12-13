@@ -7,105 +7,81 @@ import (
 
 type Commit interface {
 	Object
-	Tree() string
-	Parent() []string
-	Author() Author
-	Committer() Author
-	Message() string
+	CommitData() *CommitData
 }
 
-type commitObject struct {
-	id        string
-	tree      string
-	parent    []string
-	author    Author
-	committer Author
-	message   string
+type CommitData struct {
+	Tree      string
+	Parents   []string
+	Author    Signature
+	Committer Signature
+	Message   string
 }
 
-type Author struct {
+// Signature of the author / committer.
+// Contains the name, email, and timestamp.
+type Signature struct {
 	Name      string
 	Email     string
 	Timestamp time.Time
 }
 
-func (a Author) String() string {
+func (s Signature) String() string {
 	return fmt.Sprintf("%v <%v> %v %v",
-		a.Name, a.Email, a.Timestamp.Unix(), a.Timestamp.Format("-0700"))
+		s.Name, s.Email, s.Timestamp.Unix(), s.Timestamp.Format("-0700"))
 }
 
-type CommitArgs struct {
-	Parent   []string
-	Tree     string
-	Author   Author
-	Commiter Author
-	Message  string
-}
-
-func (c *commitObject) ID() string {
-	return c.id
-}
-
-func (c *commitObject) ObjectType() ObjectType {
+func (c *CommitData) ObjectType() ObjectType {
 	return CommitType
 }
 
-func (c *commitObject) Tree() string {
-	return c.tree
-}
-
-func (c *commitObject) Parent() []string {
-	return c.parent
-}
-
-func (c *commitObject) Author() Author {
-	return c.author
-}
-
-func (c *commitObject) Committer() Author {
-	return c.committer
-}
-
-func (c *commitObject) Message() string {
-	return c.message
-}
-
-func (c *commitObject) Bytes() []byte {
+func (c *CommitData) Bytes() []byte {
 	return []byte(c.String())
 }
 
-func (c *commitObject) String() string {
+func (c *CommitData) String() string {
 	s := ""
-	s += fmt.Sprintf("tree %v\n", c.tree)
-	for _, parent := range c.parent {
+	s += fmt.Sprintf("tree %v\n", c.Tree)
+	for _, parent := range c.Parents {
 		s += fmt.Sprintf("parent %v\n", parent)
 	}
-	s += fmt.Sprintf("author %v\n", c.author)
-	s += fmt.Sprintf("committer %v\n\n", c.committer)
-	s += c.message
+	s += fmt.Sprintf("author %v\n", c.Author)
+	s += fmt.Sprintf("committer %v\n\n", c.Committer)
+	s += c.Message
 	return s
 }
 
-func NewCommit(args *CommitArgs) Commit {
-	commit := &commitObject{
-		tree:      args.Tree,
-		parent:    args.Parent,
-		author:    args.Author,
-		committer: args.Commiter,
-		message:   args.Message,
-	}
-	objectID := computeObjectID(CommitType, commit.Bytes())
-	commit.id = objectID
+// Implementation of Commit
+type gitCommit struct {
+	id   string
+	data *CommitData
+}
+
+func (c *gitCommit) ID() string {
+	return c.id
+}
+
+func (c *gitCommit) ObjectType() ObjectType {
+	return c.Data().ObjectType()
+}
+
+func (c *gitCommit) Data() ObjectData {
+	return c.data
+}
+
+func (c *gitCommit) CommitData() *CommitData {
+	return c.data
+}
+
+func NewCommit(data *CommitData) Commit {
+	oid := GetObjectID(data)
+	commit := NewVerifiedCommit(oid, data)
 	return commit
 }
 
-func NewVerifiedCommit(objectID string, args *CommitArgs) Commit {
-	return &commitObject{
-		id:        objectID,
-		tree:      args.Tree,
-		parent:    args.Parent,
-		author:    args.Author,
-		committer: args.Commiter,
-		message:   args.Message,
+func NewVerifiedCommit(oid string, data *CommitData) Commit {
+	return &gitCommit{
+		id:   oid,
+		data: data,
 	}
 }

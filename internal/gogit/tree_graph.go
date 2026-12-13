@@ -48,34 +48,34 @@ func buildTreeGraphFromIndex(index []indexedFile) *treeGraph {
 		}
 
 		// create the objects refs
-		refs := []TreeObjectRef{}
+		entries := []TreeEntry{}
 		for _, name := range names {
 			isFile := !strings.HasSuffix(name, "/")
 			if isFile {
 				file := filenamesToFile[name]
-				ref := TreeObjectRef{
+				entry := TreeEntry{
 					Permission: "100644",
 					ObjectType: BlobType,
 					ObjectID:   file.objectID,
 					Name:       file.name,
 				}
-				refs = append(refs, ref)
+				entries = append(entries, entry)
 			} else {
 				// directory
 				// recursively build the tree
 				subIndex := dirsToChildren[name]
 				subTree := buildTreeHelper(subIndex)
 				dir, _ := strings.CutSuffix(name, "/")
-				ref := TreeObjectRef{
+				entry := TreeEntry{
 					Permission: "040000",
 					ObjectType: TreeType,
 					ObjectID:   subTree.ID(),
 					Name:       dir,
 				}
-				refs = append(refs, ref)
+				entries = append(entries, entry)
 			}
 		}
-		tree := NewTree(refs)
+		tree := NewTree(&TreeData{Entries: entries})
 		trees[tree.ID()] = tree
 		return tree
 	}

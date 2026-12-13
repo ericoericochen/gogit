@@ -51,7 +51,7 @@ func (r *gogitRepo) SaveObject(object Object) error {
 	if err != nil {
 		return err
 	}
-	encoded := marshalObject(object)
+	encoded := MarshalObject(object)
 	w := zlib.NewWriter(f)
 	defer w.Close()
 	if _, err := w.Write(encoded); err != nil {
@@ -90,7 +90,7 @@ func (r *gogitRepo) GetObject(id string) (Object, error) {
 	}
 	// get the object's content
 	content := b[zeroByteIdx+1:]
-	object := NewBlob(content)
+	object := NewBlob(&BlobData{Data: content})
 	return object, nil
 }
 
@@ -100,7 +100,7 @@ func (r *gogitRepo) AddToIndex(path string) error {
 	if err != nil {
 		return err
 	}
-	object := NewBlob(f)
+	object := NewBlob(&BlobData{Data: f})
 
 	// save the object to the object store
 	err = r.SaveObject(object)
@@ -143,24 +143,23 @@ func (r *gogitRepo) Commit(message string) error {
 	// create commit object and save it
 	// get the previous commit object id
 	timestamp := time.Now()
-	author := Author{
+	author := Signature{
 		Name:      "Eric Chen",
 		Email:     "ericchen9025@gmail.com",
 		Timestamp: timestamp,
 	}
-	committer := Author{
+	committer := Signature{
 		Name:      "Eric Chen",
 		Email:     "ericchen9025@gmail.com",
 		Timestamp: timestamp,
 	}
-	commitArgs := &CommitArgs{
-		Tree:     treeGraph.rootObjectID,
-		Parent:   parent,
-		Author:   author,
-		Commiter: committer,
-		Message:  message,
-	}
-	commit := NewCommit(commitArgs)
+	commit := NewCommit(&CommitData{
+		Tree:      treeGraph.rootObjectID,
+		Parents:   parent,
+		Author:    author,
+		Committer: committer,
+		Message:   message,
+	})
 	fmt.Println(commit.ID())
 
 	// save the commit object

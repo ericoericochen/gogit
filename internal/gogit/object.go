@@ -17,25 +17,33 @@ const (
 // The object store is content addressable meaning that the object id is derived
 // from the hash of its content.
 type Object interface {
-	// Bytes() returns the underlying bytes of the object stripped of the header
-	// Len() returns the length of bytes
-	fmt.Stringer
-	ID() string
-	ObjectType() ObjectType
-	Bytes() []byte
+	ID() string             // object id aka oid
+	ObjectType() ObjectType // type of object blob | tree | commit
+	Data() ObjectData       // contents of the object
 }
 
-// TODO: ObjectData interface
-// type ObjectData interface {
-// 	fmt.Stringer
-// 	Bytes() []byte
-// }
+// Contains the actual data of the object.
+type ObjectData interface {
+	fmt.Stringer            // string rep of object
+	ObjectType() ObjectType // the type of object — blob | tree | commit
+	Bytes() []byte          // the raw bytes of the object
+}
+
+func MarshalObjectData(objectData ObjectData) []byte {
+	return getObjectBytes(objectData.ObjectType(), objectData.Bytes())
+}
 
 // Convert an object to its encoded bytes.
 // The encoded bytes consist of a header + object's content.
 // The header has the shape "{type} {length}\0".
-func marshalObject(object Object) []byte {
-	return getObjectBytes(object.ObjectType(), object.Bytes())
+func MarshalObject(object Object) []byte {
+	return MarshalObjectData(object.Data())
+}
+
+func GetObjectID(objectData ObjectData) string {
+	encoded := MarshalObjectData(objectData)
+	hash := computeSha1Hash(encoded)
+	return hash
 }
 
 func getObjectBytes(objectType ObjectType, body []byte) []byte {

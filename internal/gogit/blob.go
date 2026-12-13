@@ -3,37 +3,55 @@ package gogit
 // Blob contains the file bytes.
 type Blob interface {
 	Object
+	BlobData() *BlobData
 }
 
-type blobObject struct {
-	id    string
-	bytes []byte
+type BlobData struct {
+	Data []byte
 }
 
-func (b *blobObject) ID() string {
-	return b.id
-}
-
-func (b *blobObject) ObjectType() ObjectType {
+func (bd *BlobData) ObjectType() ObjectType {
 	return BlobType
 }
 
-func (b *blobObject) Bytes() []byte {
-	return b.bytes
+func (bd *BlobData) Bytes() []byte {
+	return bd.Data
 }
 
-func (b *blobObject) String() string {
-	return string(b.bytes)
+func (bd *BlobData) String() string {
+	return string(bd.Bytes())
 }
 
-func NewBlob(bytes []byte) Blob {
-	objectID := computeObjectID(BlobType, bytes)
-	return NewVerifiedBlob(objectID, bytes)
+// Implementation of Blob
+type gitBlob struct {
+	id   string
+	data *BlobData
 }
 
-func NewVerifiedBlob(objectId string, bytes []byte) Blob {
-	return &blobObject{
-		id:    objectId,
-		bytes: bytes,
+func (b *gitBlob) ID() string {
+	return b.id
+}
+
+func (b *gitBlob) ObjectType() ObjectType {
+	return b.Data().ObjectType()
+}
+
+func (b *gitBlob) Data() ObjectData {
+	return b.data
+}
+
+func (b *gitBlob) BlobData() *BlobData {
+	return b.data
+}
+
+func NewBlob(blobData *BlobData) Blob {
+	oid := GetObjectID(blobData)
+	return NewVerifiedBlob(oid, blobData)
+}
+
+func NewVerifiedBlob(oid string, blobData *BlobData) Blob {
+	return &gitBlob{
+		id:   oid,
+		data: blobData,
 	}
 }
