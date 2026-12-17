@@ -40,4 +40,6 @@ go.work.sum
 # main binary
 main
 
+build/
 tmp/
+temp/

@@ -1,9 +1,9 @@
 root = "."
-tmp_dir = "tmp"
+tmp_dir = "build"
 
 [build]
-cmd = "go build -o ./tmp/gogit ./cmd/gogit"
-entrypoint = ["./tmp/gogit"]
+cmd = "go build -o ./build/gogit ./cmd/gogit"
+entrypoint = ["./build/gogit"]
 include_ext = ["go"]
-exclude_dir = ["tmp", "vendor", ".git"]
+exclude_dir = ["build", "vendor", ".git", "tmp"]
 stop_on_error = true
