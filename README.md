@@ -33,3 +33,4 @@ Intermediate
 Advanced
 
 - rebase (without conflicts)
+- merge

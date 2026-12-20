@@ -27,9 +27,21 @@ func main() {
 	stat := info.Sys().(*syscall.Stat_t)
 	ctime := time.Unix(stat.Ctimespec.Sec, stat.Ctimespec.Nsec)
 	mtime := info.ModTime()
+	dev := stat.Dev
+	ino := stat.Ino
+	uid := stat.Uid
+	gid := stat.Gid
+	size := info.Size()
+	perm := info.Mode().Perm()
+	fmt.Println(perm)
 
 	fmt.Println("ctime: ", ctime)
 	fmt.Println("mtime: ", mtime)
+	fmt.Println("dev: ", dev)
+	fmt.Println("ino: ", ino)
+	fmt.Println("uid: ", uid)
+	fmt.Println("gid: ", gid)
+	fmt.Println("size: ", size)
 
 	// write a file to the git index
 

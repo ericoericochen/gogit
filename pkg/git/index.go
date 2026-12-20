@@ -21,18 +21,37 @@ type Index interface {
 }
 
 type IndexEntry struct {
-	Ctime      time.Time // last file metadata change
-	Mtime      time.Time // last file content modified
-	Dev        int
-	Ino        int
-	Mode       int
-	ObjectType ObjectType
-	Name       string
-	Oid        string
-	Uid        int32
-	Gid        int32
-	FileSize   int32
+	Ctime    time.Time // last file metadata change
+	Mtime    time.Time // last file content modified
+	Dev      uint32
+	Ino      uint32
+	Mode     MergeMode
+	FileType FileType
+	Name     string
+	ObjectID string
+	Uid      uint32
+	Gid      uint32
+	FileSize uint32
 }
+
+// file type - regular file, symbolic link, git link
+type FileType string
+
+const (
+	RegularFileType      FileType = "regular"
+	SymbolicLinkFileType FileType = "symbolic_link"
+	GitLinkFileType      FileType = "git_link"
+)
+
+// merge mode - normal, base, ours, theirs
+type MergeMode string
+
+const (
+	NormalMergeMode MergeMode = "normal"
+	BaseMergeMode   MergeMode = "base"
+	OursMergeMode   MergeMode = "ours"
+	TheirsMergeMode MergeMode = "theirs"
+)
 
 // Implementation of Index
 type gitIndex struct {
