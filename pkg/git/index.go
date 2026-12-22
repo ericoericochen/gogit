@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"time"
 )
@@ -29,7 +30,7 @@ type IndexEntry struct {
 	Dev      uint32
 	Ino      uint32
 	Stage    MergeStage
-	FileType FileType
+	Mode     FileMode
 	Name     string
 	ObjectID string
 	Uid      uint32
@@ -37,31 +38,25 @@ type IndexEntry struct {
 	FileSize uint32
 }
 
-// file type - regular file, symbolic link, git link
-type FileType string
-
-const (
-	RegularFileType      FileType = "regular"
-	SymbolicLinkFileType FileType = "symbolic_link"
-	GitLinkFileType      FileType = "git_link"
-)
-
 // merge mode - normal, base, ours, theirs
-type MergeStage string
+type MergeStage byte
 
 const (
-	NormalMergeStage MergeStage = "normal"
-	BaseMergeStage   MergeStage = "base"
-	OursMergeStage   MergeStage = "ours"
-	TheirsMergeStage MergeStage = "theirs"
+	NormalMergeStage MergeStage = 0
+	BaseMergeStage   MergeStage = 1
+	OursMergeStage   MergeStage = 2
+	TheirsMergeStage MergeStage = 3
 )
 
-// Mode Bytes
-var fileTypeToBytes map[FileType]byte = map[FileType]byte{
-	RegularFileType:      byte(0b00001000),
-	SymbolicLinkFileType: byte(0b00001010),
-	GitLinkFileType:      byte(0b00001110),
-}
+// file mode - regular file, executable file, symbolic link, git link
+type FileMode uint16
+
+const (
+	RegularFileMode      FileMode = 0o100644
+	ExecutableFileMode   FileMode = 0o100755
+	SymbolicLinkFileMode FileMode = 0o120000
+	GitLinkFileMode      FileMode = 0o160000
+)
 
 // Implementation of Index
 type gitIndex struct {
@@ -182,11 +177,8 @@ func (gi *gitIndex) writeIndexEntry(w io.Writer, indexEntry IndexEntry) error {
 	// write 32-bit mode
 	// first 2 bytes (16 bits) are 0
 	w.Write([]byte{0, 0})
-	// 4-bit object type - 1000 regular file, 1010 symbolic link, 1110 git link
-	var modeBytes [2]byte
-	modeBytes[0] |= fileTypeToBytes[indexEntry.FileType] << 4
-	// write 10644 or 10755
-	w.Write(modeBytes[:])
+	// file mode - 100644, 100755, 120000, 160000
+	binary.Write(w, binary.BigEndian, uint16(indexEntry.Mode))
 
 	// uid and gid
 	binary.Write(w, binary.BigEndian, uint32(indexEntry.Uid))
@@ -195,6 +187,15 @@ func (gi *gitIndex) writeIndexEntry(w io.Writer, indexEntry IndexEntry) error {
 	binary.Write(w, binary.BigEndian, uint32(indexEntry.FileSize))
 
 	// 16-bit flags
+	var flags uint16 = 0
+	flags |= uint16(indexEntry.Stage) << 12
+	fileSize := uint16(math.Min(float64(indexEntry.FileSize), 0xFFF))
+	flags |= fileSize
+
+	var flagsBytes [2]byte
+	binary.BigEndian.PutUint16(flagsBytes[:], flags)
+	printByte(flagsBytes[0])
+	printByte(flagsBytes[1])
 
 	// write file name
 
