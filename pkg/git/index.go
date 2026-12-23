@@ -11,7 +11,9 @@ import (
 	"hash"
 	"io"
 	"math"
+	"os"
 	"slices"
+	"syscall"
 	"time"
 )
 
@@ -28,17 +30,46 @@ type Index interface {
 }
 
 type IndexEntry struct {
-	Ctime    time.Time // last file metadata change
-	Mtime    time.Time // last file content modified
-	Dev      uint32
-	Ino      uint32
-	Stage    MergeStage
-	Mode     FileMode
-	Name     string
-	ObjectID string
-	Uid      uint32
-	Gid      uint32
-	FileSize uint32
+	Ctime    time.Time  // last file metadata change
+	Mtime    time.Time  // last file content modified
+	Dev      uint32     // device id
+	Ino      uint32     // inode number
+	Stage    MergeStage // merge stage
+	Mode     FileMode   // mode
+	Name     string     // path to the file from the repo dir
+	ObjectID string     // object id of the git blob
+	Uid      uint32     // user id
+	Gid      uint32     // group id
+	FileSize uint32     // size of file
+}
+
+func NewIndexEntryFromFileInfo(
+	fileName string,
+	objectID string,
+	info os.FileInfo,
+) IndexEntry {
+	stat := info.Sys().(*syscall.Stat_t)
+	ctime := time.Unix(stat.Ctimespec.Sec, stat.Ctimespec.Nsec)
+	mtime := info.ModTime()
+	dev := uint32(stat.Dev)
+	ino := uint32(stat.Ino)
+	uid := stat.Uid
+	gid := stat.Gid
+	size := info.Size()
+
+	return IndexEntry{
+		Ctime:    ctime,
+		Mtime:    mtime,
+		Dev:      dev,
+		Ino:      ino,
+		Stage:    NormalMergeStage,
+		Mode:     RegularFileMode, // TODO: figure out if its executable, symlink, ignore gitlink
+		Name:     fileName,
+		ObjectID: objectID,
+		Uid:      uid,
+		Gid:      gid,
+		FileSize: uint32(size),
+	}
 }
 
 func (i IndexEntry) String() string {

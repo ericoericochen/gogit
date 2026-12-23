@@ -5,11 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 )
 
 const GOGIT_DIRNAME = ".gogit"
@@ -27,8 +25,7 @@ type Repo interface {
 
 // Implementation of Repo
 type gitRepo struct {
-	dir        string
-	indexStore *indexStore
+	dir string
 }
 
 // Public Methods
@@ -95,6 +92,18 @@ func (r *gitRepo) GetObject(id string) (Object, error) {
 }
 
 func (r *gitRepo) AddToIndex(path string) error {
+	// TODO: assume for now path points to a file
+	// resolve path to absolute path
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		return err
+	}
+
+	// check if file lives under the repo dir
+	if !strings.HasPrefix(absPath, r.dir) {
+		return fmt.Errorf("fatal: %v: '%v' is outside repository at '%v'", path, path, r.dir)
+	}
+
 	// create the blob object
 	f, err := os.ReadFile(path)
 	if err != nil {
@@ -108,79 +117,94 @@ func (r *gitRepo) AddToIndex(path string) error {
 		return err
 	}
 
-	// add the file to the index
-	file := indexedFile{
-		permission: "100644",
-		name:       path,
-		objectID:   object.ID(),
+	// add to the index
+	// create the index entry
+	fileName, _ := strings.CutPrefix(absPath, r.dir)
+	info, err := os.Stat(absPath)
+	if err != nil {
+		return err
 	}
-	r.indexStore.add(file)
-	err = r.indexStore.save()
+	entry := NewIndexEntryFromFileInfo(fileName, object.ID(), info)
+
+	// add the file to the index
+	index, err := r.loadIndex()
+	if err != nil {
+		return err
+	}
+	index.Add(entry)
+
+	// save the index
+	err = r.saveIndex(index)
+	if err != nil {
+		return err
+	}
 	return err
 }
 
 func (r *gitRepo) Commit(message string) error {
-	// construct tree graph
-	index := r.indexStore.getIndexedFiles()
-	treeGraph := buildTreeGraphFromIndex(index)
-
-	// save all the tree objects
-	for _, tree := range treeGraph.trees {
-		r.SaveObject(tree)
-	}
-
-	// read the previous commit object id
-	var parent []string
-	refFilePath := filepath.Join(r.refsDir(), "main")
-	refBytes, err := os.ReadFile(refFilePath)
-	if err == nil {
-		parent = append(parent, string(refBytes))
-	}
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-
-	// create commit object and save it
-	// get the previous commit object id
-	timestamp := time.Now()
-	author := Signature{
-		Name:      "Eric Chen",
-		Email:     "ericchen9025@gmail.com",
-		Timestamp: timestamp,
-	}
-	committer := Signature{
-		Name:      "Eric Chen",
-		Email:     "ericchen9025@gmail.com",
-		Timestamp: timestamp,
-	}
-	commit := NewCommit(&CommitData{
-		Tree:      treeGraph.rootObjectID,
-		Parents:   parent,
-		Author:    author,
-		Committer: committer,
-		Message:   message,
-	})
-	fmt.Println(commit.ID())
-
-	// save the commit object
-	err = r.SaveObject(commit)
-	if err != nil {
-		return err
-	}
-
-	// get the current branch
-	branch, err := r.getCurrentBranch()
-	if err != nil {
-		return err
-	}
-
-	// update the branch ref to point to the latest commit
-	err = r.setCommitIdOnBranch(branch, commit.ID())
-	if err != nil {
-		return err
-	}
 
 	return nil
+	// construct tree graph
+	// index := r.indexStore.getIndexedFiles()
+	// treeGraph := buildTreeGraphFromIndex(index)
+
+	// // save all the tree objects
+	// for _, tree := range treeGraph.trees {
+	// 	r.SaveObject(tree)
+	// }
+
+	// // read the previous commit object id
+	// var parent []string
+	// refFilePath := filepath.Join(r.refsDir(), "main")
+	// refBytes, err := os.ReadFile(refFilePath)
+	// if err == nil {
+	// 	parent = append(parent, string(refBytes))
+	// }
+	// if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	// 	return err
+	// }
+
+	// // create commit object and save it
+	// // get the previous commit object id
+	// timestamp := time.Now()
+	// author := Signature{
+	// 	Name:      "Eric Chen",
+	// 	Email:     "ericchen9025@gmail.com",
+	// 	Timestamp: timestamp,
+	// }
+	// committer := Signature{
+	// 	Name:      "Eric Chen",
+	// 	Email:     "ericchen9025@gmail.com",
+	// 	Timestamp: timestamp,
+	// }
+	// commit := NewCommit(&CommitData{
+	// 	Tree:      treeGraph.rootObjectID,
+	// 	Parents:   parent,
+	// 	Author:    author,
+	// 	Committer: committer,
+	// 	Message:   message,
+	// })
+	// fmt.Println(commit.ID())
+
+	// // save the commit object
+	// err = r.SaveObject(commit)
+	// if err != nil {
+	// 	return err
+	// }
+
+	// // get the current branch
+	// branch, err := r.getCurrentBranch()
+	// if err != nil {
+	// 	return err
+	// }
+
+	// // update the branch ref to point to the latest commit
+	// err = r.setCommitIdOnBranch(branch, commit.ID())
+	// if err != nil {
+	// 	return err
+	// }
+
+	// return nil
 }
 
 func (r *gitRepo) GetCurrentBranch() (Branch, error) {
@@ -214,6 +238,10 @@ func (r *gitRepo) refsDir() string {
 	return filepath.Join(r.internalDir(), REFS_HEADS_DIRNAME)
 }
 
+func (r *gitRepo) indexPath() string {
+	return filepath.Join(r.internalDir(), "index")
+}
+
 func (r *gitRepo) getCurrentBranch() (string, error) {
 	headPath := filepath.Join(r.internalDir(), "HEAD")
 	data, err := os.ReadFile(headPath)
@@ -240,6 +268,28 @@ func (r *gitRepo) setCommitIdOnBranch(branch string, commitId string) error {
 	branchPath := filepath.Join(r.refsDir(), branch)
 	err := os.WriteFile(branchPath, []byte(commitId), 0644)
 	return err
+}
+
+func (r *gitRepo) loadIndex() (Index, error) {
+	indexPath := r.indexPath()
+	file, err := os.Open(indexPath)
+	if err != nil {
+		return nil, err
+	}
+	decoder := NewIndexDecoder(file)
+	index, err := decoder.Decode()
+	if err != nil {
+		return nil, err
+	}
+	return index, nil
+}
+
+func (r *gitRepo) saveIndex(index Index) error {
+	indexPath := r.indexPath()
+	if err := os.WriteFile(indexPath, MarshalIndex(index), 0644); err != nil {
+		return err
+	}
+	return nil
 }
 
 var NoRepoAtPathError = errors.New("no repo at path error")
@@ -269,14 +319,8 @@ func newRepoFromDir(path string) (Repo, error) {
 	}
 
 	// initialize the repo
-	indexPath := filepath.Join(path, GOGIT_DIRNAME, "index")
-	indexStore, err := newIndexStore(indexPath)
-	if err != nil {
-		return nil, err
-	}
 	repo := &gitRepo{
-		dir:        path,
-		indexStore: indexStore,
+		dir: path,
 	}
 
 	return repo, nil
