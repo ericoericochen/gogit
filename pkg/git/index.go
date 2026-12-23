@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"crypto/sha1"
 	"encoding/binary"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -115,8 +117,6 @@ func (gi *gitIndex) NumEntries() int {
 }
 
 func (gi *gitIndex) Write(w io.Writer) error {
-	fmt.Println("writing index")
-
 	h := sha1.New()
 
 	// dual writer to w and h (sha1 hash)
@@ -139,6 +139,11 @@ func (gi *gitIndex) Write(w io.Writer) error {
 	}
 
 	// compute the checksum and write to w
+	checksum := h.Sum(nil)
+	_, err = w.Write(checksum)
+	if err != nil {
+		return err
+	}
 
 	return nil
 }
@@ -186,25 +191,41 @@ func (gi *gitIndex) writeIndexEntry(w io.Writer, indexEntry IndexEntry) error {
 	// file size
 	binary.Write(w, binary.BigEndian, uint32(indexEntry.FileSize))
 
-	// 16-bit flags
+	// write oid
+	oid, err := hex.DecodeString(indexEntry.ObjectID)
+	if err != nil {
+		return err
+	}
+
+	// sha-1 hash must be length 20
+	if len(oid) != 20 {
+		return errors.New("Invalid SHA-1 Object ID")
+	}
+	w.Write(oid)
+
+	// 16-bit flags - merge mode + file name length
 	var flags uint16 = 0
 	flags |= uint16(indexEntry.Stage) << 12
-	fileSize := uint16(math.Min(float64(indexEntry.FileSize), 0xFFF))
+	fileSize := uint16(math.Min(float64(len(indexEntry.Name)), 0xFFF))
 	flags |= fileSize
 
 	var flagsBytes [2]byte
 	binary.BigEndian.PutUint16(flagsBytes[:], flags)
-	printByte(flagsBytes[0])
-	printByte(flagsBytes[1])
+	w.Write(flagsBytes[:])
 
 	// write file name
+	w.Write([]byte(indexEntry.Name))
 
 	// pad 0 bytes until num bytes divisible by 8
+	nameLength := len(indexEntry.Name)
+	currentBytes := nameLength + 62 // 62 is fixed number of preceding bytes before name
+	padLength := (8 - currentBytes%8) % 8
+	padBytes := []byte{}
+	for i := 0; i < padLength; i++ {
+		padBytes = append(padBytes, 0)
+	}
+	w.Write(padBytes)
 
-	return nil
-}
-
-func (gi *gitIndex) writeMode(w io.Writer, indexEntry IndexEntry) error {
 	return nil
 }
 
