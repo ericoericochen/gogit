@@ -1,8 +1,10 @@
 package git
 
+// TODO: make this a struct
 type Branch interface {
 	Name() string
 	CommitID() string
+	// Detached() bool
 }
 
 type gitBranch struct {

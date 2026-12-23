@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 const GOGIT_DIRNAME = ".gogit"
@@ -119,7 +121,10 @@ func (r *gitRepo) AddToIndex(path string) error {
 
 	// add to the index
 	// create the index entry
-	fileName, _ := strings.CutPrefix(absPath, r.dir)
+	fileName, err := filepath.Rel(r.dir, absPath)
+	if err != nil {
+		return err
+	}
 	info, err := os.Stat(absPath)
 	if err != nil {
 		return err
@@ -142,69 +147,73 @@ func (r *gitRepo) AddToIndex(path string) error {
 }
 
 func (r *gitRepo) Commit(message string) error {
+	// construct tree graph
+	index, err := r.loadIndex()
+	if err != nil {
+		return err
+	}
+	treeGraph := newTreeGraphFromIndex(index)
+	fmt.Println(treeGraph)
+
+	// save all the tree objects
+	for _, tree := range treeGraph.trees {
+		r.SaveObject(tree)
+	}
+
+	// TODO: read the commit of the current branch
+	// read the previous commit object id
+	var parent []string
+	refFilePath := filepath.Join(r.refsDir(), "main")
+	refBytes, err := os.ReadFile(refFilePath)
+	if err == nil {
+		parent = append(parent, string(refBytes))
+	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+
+	// TODO: replace these with global git config
+	// create commit object and save it
+	// get the previous commit object id
+	timestamp := time.Now()
+	author := Signature{
+		Name:      "Eric Chen",
+		Email:     "ericchen9025@gmail.com",
+		Timestamp: timestamp,
+	}
+	committer := Signature{
+		Name:      "Eric Chen",
+		Email:     "ericchen9025@gmail.com",
+		Timestamp: timestamp,
+	}
+	commit := NewCommit(&CommitData{
+		Tree:      treeGraph.rootObjectID,
+		Parents:   parent,
+		Author:    author,
+		Committer: committer,
+		Message:   message,
+	})
+	fmt.Println(commit.ID())
+
+	// save the commit object
+	err = r.SaveObject(commit)
+	if err != nil {
+		return err
+	}
+
+	// get the current branch
+	branch, err := r.getCurrentBranch()
+	if err != nil {
+		return err
+	}
+
+	// update the branch ref to point to the latest commit
+	err = r.setCommitIdOnBranch(branch, commit.ID())
+	if err != nil {
+		return err
+	}
 
 	return nil
-	// construct tree graph
-	// index := r.indexStore.getIndexedFiles()
-	// treeGraph := buildTreeGraphFromIndex(index)
-
-	// // save all the tree objects
-	// for _, tree := range treeGraph.trees {
-	// 	r.SaveObject(tree)
-	// }
-
-	// // read the previous commit object id
-	// var parent []string
-	// refFilePath := filepath.Join(r.refsDir(), "main")
-	// refBytes, err := os.ReadFile(refFilePath)
-	// if err == nil {
-	// 	parent = append(parent, string(refBytes))
-	// }
-	// if err != nil && !errors.Is(err, fs.ErrNotExist) {
-	// 	return err
-	// }
-
-	// // create commit object and save it
-	// // get the previous commit object id
-	// timestamp := time.Now()
-	// author := Signature{
-	// 	Name:      "Eric Chen",
-	// 	Email:     "ericchen9025@gmail.com",
-	// 	Timestamp: timestamp,
-	// }
-	// committer := Signature{
-	// 	Name:      "Eric Chen",
-	// 	Email:     "ericchen9025@gmail.com",
-	// 	Timestamp: timestamp,
-	// }
-	// commit := NewCommit(&CommitData{
-	// 	Tree:      treeGraph.rootObjectID,
-	// 	Parents:   parent,
-	// 	Author:    author,
-	// 	Committer: committer,
-	// 	Message:   message,
-	// })
-	// fmt.Println(commit.ID())
-
-	// // save the commit object
-	// err = r.SaveObject(commit)
-	// if err != nil {
-	// 	return err
-	// }
-
-	// // get the current branch
-	// branch, err := r.getCurrentBranch()
-	// if err != nil {
-	// 	return err
-	// }
-
-	// // update the branch ref to point to the latest commit
-	// err = r.setCommitIdOnBranch(branch, commit.ID())
-	// if err != nil {
-	// 	return err
-	// }
-
-	// return nil
 }
 
 func (r *gitRepo) GetCurrentBranch() (Branch, error) {
