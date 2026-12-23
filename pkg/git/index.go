@@ -1,6 +1,7 @@
 package git
 
 import (
+	"bytes"
 	"cmp"
 	"crypto/sha1"
 	"encoding/binary"
@@ -106,12 +107,15 @@ func (gi *gitIndex) Add(entry IndexEntry) {
 	gi.entries[key] = entry
 }
 
-// Checksum implements Index.
 func (gi *gitIndex) Checksum() string {
-	panic("unimplemented")
+	var buf bytes.Buffer
+	gi.Write(&buf)
+	b := buf.Bytes()
+	checksum := b[len(b)-20:]
+	c := hex.EncodeToString(checksum)
+	return c
 }
 
-// NumEntries implements Index.
 func (gi *gitIndex) NumEntries() int {
 	return len(gi.entries)
 }
@@ -229,12 +233,65 @@ func (gi *gitIndex) writeIndexEntry(w io.Writer, indexEntry IndexEntry) error {
 	return nil
 }
 
+// Decode Errors
+var MalformedIndexErr = errors.New("Malformed Index Error")
+
 // Decode the git index binary format to the Index struct.
 type IndexDecoder struct {
 	reader io.Reader
 }
 
+func NewIndexDecoder(reader io.Reader) *IndexDecoder {
+	return &IndexDecoder{reader: reader}
+}
+
 func (d *IndexDecoder) Decode() (Index, error) {
+	fmt.Println("decode")
+	// decode and verify the header - DIRC + version + num entries
+	dirc, err := d.read(4)
+	if err != nil {
+		return nil, err
+	}
+	if string(dirc) != "DIRC" {
+		return nil, MalformedIndexErr
+	}
+	versionBytes, err := d.read(4)
+	version := binary.BigEndian.Uint32(versionBytes)
+	if version != 2 {
+		return nil, MalformedIndexErr
+	}
+	numEntriesBytes, err := d.read(4)
+	if err != nil {
+		return nil, MalformedIndexErr
+	}
+	numEntries := int(binary.BigEndian.Uint32(numEntriesBytes))
+	fmt.Println("num entries: ", numEntries)
+
+	for i := 0; i < numEntries; i++ {
+		fmt.Println("i: ", i)
+		entry, err := d.readIndexEntry()
+		if err != nil {
+			return nil, err
+		}
+		fmt.Println("entry: ", entry)
+	}
+
+	return nil, nil
+}
+
+func (d *IndexDecoder) read(length int) ([]byte, error) {
+	buf := make([]byte, length)
+	n, err := d.reader.Read(buf)
+	if err != nil {
+		return nil, err
+	}
+	if n < length {
+		return nil, errors.New("Not Enough Bytes to Read")
+	}
+	return buf, nil
+}
+
+func (d *IndexDecoder) readIndexEntry() (*IndexEntry, error) {
 	return nil, nil
 }
 

@@ -67,10 +67,14 @@ func main() {
 	var buf bytes.Buffer
 	index.Write(&buf)
 
-	bytes := buf.Bytes()
-	fmt.Println(bytes)
+	b := buf.Bytes()
+	fmt.Println(b)
 
-	fmt.Println(string(bytes))
+	fmt.Println(string(b))
 
 	// unmarshal the git index binary
+	r := bytes.NewReader(b)
+	decoder := git.NewIndexDecoder(r)
+	decodedIndex, err := decoder.Decode()
+	fmt.Println("decoded index: ", decodedIndex)
 }
