@@ -45,11 +45,12 @@ func main() {
 
 	// write a file to the git index
 	entry := git.IndexEntry{
-		Ctime:    ctime,
-		Mtime:    mtime,
-		Dev:      uint32(dev),
-		Ino:      uint32(ino),
-		Stage:    git.NormalMergeStage,
+		Ctime: ctime,
+		Mtime: mtime,
+		Dev:   uint32(dev),
+		Ino:   uint32(ino),
+		Stage: git.NormalMergeStage,
+		// Stage:    git.TheirsMergeStage,
 		Mode:     git.RegularFileMode,
 		Name:     "README.md",
 		ObjectID: "7e4b9c2a8f1d6e305b7c4a9d2f8e1b6c3a0d5f92",
@@ -77,4 +78,8 @@ func main() {
 	decoder := git.NewIndexDecoder(r)
 	decodedIndex, err := decoder.Decode()
 	fmt.Println("decoded index: ", decodedIndex)
+
+	for _, entry := range decodedIndex.Entries() {
+		fmt.Println(entry)
+	}
 }
