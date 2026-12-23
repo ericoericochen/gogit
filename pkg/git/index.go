@@ -24,7 +24,6 @@ type Index interface {
 	NumEntries() int
 	Entries() []IndexEntry
 	Add(entry IndexEntry)
-	Checksum() string
 	Write(w io.Writer) error
 }
 
@@ -138,15 +137,6 @@ func (gi *gitIndex) Entries() []IndexEntry {
 func (gi *gitIndex) Add(entry IndexEntry) {
 	key := gitIndexEntryKey{name: entry.Name, stage: entry.Stage}
 	gi.entries[key] = entry
-}
-
-func (gi *gitIndex) Checksum() string {
-	var buf bytes.Buffer
-	gi.Write(&buf)
-	b := buf.Bytes()
-	checksum := b[len(b)-20:]
-	c := hex.EncodeToString(checksum)
-	return c
 }
 
 func (gi *gitIndex) NumEntries() int {
@@ -264,6 +254,16 @@ func (gi *gitIndex) writeIndexEntry(w io.Writer, indexEntry IndexEntry) error {
 	w.Write(padBytes)
 
 	return nil
+}
+
+// Marshal Index
+func MarshalIndex(index Index) []byte {
+	var buf bytes.Buffer
+	err := index.Write(&buf)
+	if err != nil {
+		panic(err)
+	}
+	return buf.Bytes()
 }
 
 // Decode Errors

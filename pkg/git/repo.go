@@ -315,7 +315,8 @@ func InitRepo() error {
 
 	// write index file
 	indexFile := filepath.Join(ggitDir, "index")
-	if err := os.WriteFile(indexFile, []byte{}, 0644); err != nil {
+	index := NewIndex()
+	if err := os.WriteFile(indexFile, MarshalIndex(index), 0644); err != nil {
 		return err
 	}
 
