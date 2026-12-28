@@ -11,9 +11,9 @@ type treeGraph struct {
 }
 
 type indexedFile struct {
-	name       string
-	objectID   string
-	permission string
+	name     string
+	objectID string
+	mode     FileMode
 }
 
 func newTreeGraphFromIndex(index Index) *treeGraph {
@@ -40,9 +40,9 @@ func newTreeGraphFromIndex(index Index) *treeGraph {
 				dir := parts[0] + "/"
 				restName := strings.Join(parts[1:], "/")
 				subTreeFile := indexedFile{
-					permission: file.permission,
-					name:       restName,
-					objectID:   file.objectID,
+					mode:     file.mode,
+					name:     restName,
+					objectID: file.objectID,
 				}
 				// map dir name to files in the dir
 				files, exists := dirsToChildren[dir]
@@ -63,7 +63,7 @@ func newTreeGraphFromIndex(index Index) *treeGraph {
 			if isFile {
 				file := filenamesToFile[name]
 				entry := TreeEntry{
-					Permission: file.permission,
+					Mode:       file.mode,
 					ObjectType: BlobType,
 					ObjectID:   file.objectID,
 					Name:       file.name,
@@ -76,7 +76,7 @@ func newTreeGraphFromIndex(index Index) *treeGraph {
 				subTree := buildTreeHelper(subIndex)
 				dir, _ := strings.CutSuffix(name, "/")
 				entry := TreeEntry{
-					Permission: "040000",
+					Mode:       DirectoryFileMode,
 					ObjectType: TreeType,
 					ObjectID:   subTree.ID(),
 					Name:       dir,
@@ -92,9 +92,9 @@ func newTreeGraphFromIndex(index Index) *treeGraph {
 	files := []indexedFile{}
 	for _, entry := range index.Entries() {
 		file := indexedFile{
-			name:       entry.Name,
-			objectID:   entry.ObjectID,
-			permission: "100644", // use octal number?
+			name:     entry.Name,
+			objectID: entry.ObjectID,
+			mode:     RegularFileMode, // use octal number?
 		}
 		files = append(files, file)
 	}

@@ -115,6 +115,7 @@ const (
 	ExecutableFileMode   FileMode = 0o100755
 	SymbolicLinkFileMode FileMode = 0o120000
 	GitLinkFileMode      FileMode = 0o160000
+	DirectoryFileMode    FileMode = 0o040000
 )
 
 var fileModeToName map[FileMode]string = map[FileMode]string{

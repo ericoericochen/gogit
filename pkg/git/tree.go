@@ -1,6 +1,10 @@
 package git
 
-import "fmt"
+import (
+	"bytes"
+	"encoding/hex"
+	"fmt"
+)
 
 // A tree represents a directory. It points to blobs (files) and other
 // trees (sub directories)
@@ -17,7 +21,7 @@ type TreeData struct {
 // Contains the file or directory name, its permissions, object type (blob | tree),
 // and the object id.
 type TreeEntry struct {
-	Permission string
+	Mode       FileMode
 	ObjectType ObjectType
 	ObjectID   string
 	Name       string
@@ -28,14 +32,22 @@ func (t *TreeData) ObjectType() ObjectType {
 }
 
 func (t *TreeData) Bytes() []byte {
-	return []byte(t.String())
+	var buf bytes.Buffer
+
+	for _, entry := range t.Entries {
+		buf.Write([]byte(fmt.Sprintf("%o %v\x00", entry.Mode, entry.Name)))
+		hash, _ := hex.DecodeString(entry.ObjectID)
+		buf.Write(hash)
+	}
+
+	return buf.Bytes()
 }
 
 func (t *TreeData) String() string {
 	s := ""
 	numEntries := len(t.Entries)
 	for i, entry := range t.Entries {
-		s += fmt.Sprintf("%v %v %v    %v", entry.Permission, entry.ObjectType, entry.ObjectID, entry.Name)
+		s += fmt.Sprintf("%o %v %v\t%v", entry.Mode, entry.ObjectType, entry.ObjectID, entry.Name)
 		if i != numEntries-1 {
 			s += "\n"
 		}
