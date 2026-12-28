@@ -23,6 +23,7 @@ type Repo interface {
 	AddToIndex(path string) error        // add a file to the index TODO: support multiple files
 	Commit(message string) error         // make a commit
 	GetCurrentBranch() (Branch, error)
+	Checkout(id string) error // checkout a commit
 }
 
 // Implementation of Repo
@@ -232,6 +233,10 @@ func (r *gitRepo) GetCurrentBranch() (Branch, error) {
 		return NewBranch(name, commitID), nil
 	}
 	return nil, nil
+}
+
+func (r *gitRepo) Checkout(id string) error {
+	return nil
 }
 
 // Private methods
