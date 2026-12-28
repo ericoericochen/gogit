@@ -77,6 +77,10 @@ func (t *gitTree) TreeData() *TreeData {
 	return t.data
 }
 
+func (t *gitTree) Marshal() []byte {
+	return getObjectBytes(t.ObjectType(), t.Data().Bytes())
+}
+
 func NewTree(treeData *TreeData) Tree {
 	objectID := GetObjectID(treeData)
 	return NewVerifiedTree(objectID, treeData)

@@ -73,6 +73,10 @@ func (c *gitCommit) CommitData() *CommitData {
 	return c.data
 }
 
+func (c *gitCommit) Marshal() []byte {
+	return getObjectBytes(c.ObjectType(), c.Data().Bytes())
+}
+
 func NewCommit(data *CommitData) Commit {
 	oid := GetObjectID(data)
 	commit := NewVerifiedCommit(oid, data)

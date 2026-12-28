@@ -44,6 +44,10 @@ func (b *gitBlob) BlobData() *BlobData {
 	return b.data
 }
 
+func (b *gitBlob) Marshal() []byte {
+	return getObjectBytes(b.ObjectType(), b.Data().Bytes())
+}
+
 func NewBlob(blobData *BlobData) Blob {
 	oid := GetObjectID(blobData)
 	return NewVerifiedBlob(oid, blobData)

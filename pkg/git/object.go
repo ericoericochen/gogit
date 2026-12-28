@@ -20,6 +20,7 @@ type Object interface {
 	ID() string             // object id aka oid
 	ObjectType() ObjectType // type of object blob | tree | commit
 	Data() ObjectData       // contents of the object
+	Marshal() []byte        // encode the object to bytes
 }
 
 // Contains the actual data of the object.

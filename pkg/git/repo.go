@@ -50,7 +50,7 @@ func (r *gitRepo) SaveObject(object Object) error {
 	if err != nil {
 		return err
 	}
-	encoded := MarshalObject(object)
+	encoded := object.Marshal()
 	w := zlib.NewWriter(f)
 	defer w.Close()
 	if _, err := w.Write(encoded); err != nil {
