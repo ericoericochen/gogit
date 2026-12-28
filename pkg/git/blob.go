@@ -59,3 +59,16 @@ func NewVerifiedBlob(oid string, blobData *BlobData) Blob {
 		data: blobData,
 	}
 }
+
+// Decoder
+type BlobDecoder struct {
+	b []byte
+}
+
+func NewBlobDecoder(b []byte) *BlobDecoder {
+	return &BlobDecoder{b: b}
+}
+
+func (bd *BlobDecoder) Decode(oid string) (Blob, error) {
+	return NewVerifiedBlob(oid, &BlobData{Data: bd.b}), nil
+}
