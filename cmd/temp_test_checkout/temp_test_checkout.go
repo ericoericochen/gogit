@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"time"
 
@@ -31,6 +32,18 @@ func main() {
 		},
 	})
 
+	treeBytes := tree.Marshal()
+	fmt.Println(treeBytes)
+	fmt.Println(string(treeBytes))
+
+	buf := bytes.NewReader(treeBytes)
+	decoder := git.NewObjectDecoder(buf)
+	fmt.Println("decoder: ", decoder)
+
+	object, err := decoder.Decode(tree.ID())
+	fmt.Println("object: ", object)
+	fmt.Println(object.Data())
+
 	timestamp := time.Date(2026, 12, 28, 8, 0, 0, 0, time.FixedZone("EST", -5*60*60))
 	commit := git.NewCommit(&git.CommitData{
 		Tree:    tree.ID(),
@@ -48,15 +61,21 @@ func main() {
 		Message: "mock commit",
 	})
 
-	fmt.Println(commit.Data())
-	fmt.Println("bytes: ", commit.Data().Bytes())
-	fmt.Println(string(commit.Data().Bytes()))
+	commitBytes := commit.Marshal()
+	cDecoder := git.NewObjectDecoder(bytes.NewReader(commitBytes))
+	object, err = cDecoder.Decode(commit.ID())
 
-	decoder := git.NewCommitDecoder(commit.Data().Bytes())
-	decoded, err := decoder.Decode(commit.ID())
-	if err != nil {
-		panic(err)
-	}
-	fmt.Println("decoded: ", decoded)
-	fmt.Println(decoded.Data())
+	fmt.Println(object.Data())
+
+	// fmt.Println(commit.Data())
+	// fmt.Println("bytes: ", commit.Data().Bytes())
+	// fmt.Println(string(commit.Data().Bytes()))
+
+	// decoder := git.NewCommitDecoder(commit.Data().Bytes())
+	// decoded, err := decoder.Decode(commit.ID())
+	// if err != nil {
+	// 	panic(err)
+	// }
+	// fmt.Println("decoded: ", decoded)
+	// fmt.Println(decoded.Data())
 }

@@ -13,6 +13,15 @@ const (
 	CommitType ObjectType = "commit"
 )
 
+func IsObjectType(objectType ObjectType) bool {
+	switch objectType {
+	case BlobType, TreeType, CommitType:
+		return true
+	default:
+		return false
+	}
+}
+
 // An immutable object in the repository. It can be a blob, tree, or commit.
 // The object store is content addressable meaning that the object id is derived
 // from the hash of its content.

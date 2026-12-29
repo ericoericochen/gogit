@@ -115,7 +115,6 @@ func (cd *CommitDecoder) Decode(oid string) (Commit, error) {
 	var err error
 
 	for _, line := range strings.Split(body, "\n") {
-		fmt.Println(line)
 		if strings.HasPrefix(line, "tree") {
 			tree, _ = strings.CutPrefix(line, "tree ")
 		} else if strings.HasPrefix(line, "parent ") {
