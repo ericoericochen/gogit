@@ -1,11 +1,13 @@
 package git
 
+import "io"
+
 type ObjectDecoder struct {
-	b []byte
+	r io.ReadSeeker
 }
 
-func NewObjectDecoder(b []byte) *ObjectDecoder {
-	return &ObjectDecoder{b: b}
+func NewObjectDecoder(r io.ReadSeeker) *ObjectDecoder {
+	return &ObjectDecoder{r: r}
 }
 
 func (od *ObjectDecoder) Decode(oid string) (Object, error) {

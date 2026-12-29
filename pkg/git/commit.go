@@ -2,6 +2,9 @@ package git
 
 import (
 	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -88,4 +91,81 @@ func NewVerifiedCommit(oid string, data *CommitData) Commit {
 		id:   oid,
 		data: data,
 	}
+}
+
+// Decoder
+type CommitDecoder struct {
+	b []byte
+}
+
+func NewCommitDecoder(b []byte) *CommitDecoder {
+	return &CommitDecoder{b: b}
+}
+
+func (cd *CommitDecoder) Decode(oid string) (Commit, error) {
+	s := string(cd.b)
+	parts := strings.Split(s, "\n\n")
+	body := parts[0]
+	message := parts[1]
+
+	var tree string
+	parents := []string{}
+	var author Signature
+	var committer Signature
+	var err error
+
+	for _, line := range strings.Split(body, "\n") {
+		fmt.Println(line)
+		if strings.HasPrefix(line, "tree") {
+			tree, _ = strings.CutPrefix(line, "tree ")
+		} else if strings.HasPrefix(line, "parent ") {
+			parent, _ := strings.CutPrefix(line, "parent ")
+			parents = append(parents, parent)
+		} else if strings.HasPrefix(line, "author") {
+			sig, _ := strings.CutPrefix(line, "author ")
+			author, err = parseSignature(sig)
+			if err != nil {
+				return nil, err
+			}
+		} else if strings.HasPrefix(line, "committer") {
+			sig, _ := strings.CutPrefix(line, "committer ")
+			committer, err = parseSignature(sig)
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	commit := NewVerifiedCommit(oid, &CommitData{
+		Tree:      tree,
+		Parents:   parents,
+		Author:    author,
+		Committer: committer,
+		Message:   message,
+	})
+
+	return commit, nil
+}
+
+var signaturePattern = regexp.MustCompile(`^(.+) <([^>]+)> (\d+) ([+-]\d{4})$`)
+
+func parseSignature(s string) (Signature, error) {
+	matches := signaturePattern.FindStringSubmatch(s)
+	if matches == nil {
+		return Signature{}, fmt.Errorf("malformed signature: %v", s)
+	}
+	unix, err := strconv.ParseInt(matches[3], 10, 64)
+	if err != nil {
+		return Signature{}, err
+	}
+	zoneTime, err := time.Parse("-0700", matches[4])
+	if err != nil {
+		return Signature{}, err
+	}
+	_, offset := zoneTime.Zone()
+	return Signature{
+		Name:      matches[1],
+		Email:     matches[2],
+		Timestamp: time.Unix(unix, 0).In(time.FixedZone(matches[4], offset)),
+	}, nil
 }

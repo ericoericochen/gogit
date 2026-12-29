@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/ericoericochen/gogit/pkg/git"
 )
@@ -13,7 +14,6 @@ func main() {
 	}
 	fmt.Println("repo: ", repo)
 
-	// create a fake tree object
 	tree := git.NewTree(&git.TreeData{
 		Entries: []git.TreeEntry{
 			{
@@ -31,14 +31,29 @@ func main() {
 		},
 	})
 
-	fmt.Println(tree.Data())
-	fmt.Println("bytes: ", tree.Data().Bytes())
+	timestamp := time.Date(2026, 12, 28, 8, 0, 0, 0, time.FixedZone("EST", -5*60*60))
+	commit := git.NewCommit(&git.CommitData{
+		Tree:    tree.ID(),
+		Parents: []string{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+		Author: git.Signature{
+			Name:      "Eric Chen",
+			Email:     "ericchen9025@gmail.com",
+			Timestamp: timestamp,
+		},
+		Committer: git.Signature{
+			Name:      "Eric Chen",
+			Email:     "ericchen9025@gmail.com",
+			Timestamp: timestamp,
+		},
+		Message: "mock commit",
+	})
 
-	fmt.Println(string(tree.Data().Bytes()))
+	fmt.Println(commit.Data())
+	fmt.Println("bytes: ", commit.Data().Bytes())
+	fmt.Println(string(commit.Data().Bytes()))
 
-	decoder := git.NewTreeDecoder(tree.Data().Bytes())
-	oid := "9f2c7a1e4b8d0365c0a9f6e21d7b4380a5c6e9d2"
-	decoded, err := decoder.Decode(oid)
+	decoder := git.NewCommitDecoder(commit.Data().Bytes())
+	decoded, err := decoder.Decode(commit.ID())
 	if err != nil {
 		panic(err)
 	}
