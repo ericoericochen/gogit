@@ -34,6 +34,6 @@ func runCatFile(objectID string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Println(object)
+	fmt.Println(object.Data())
 	return nil
 }

@@ -1,6 +1,7 @@
 package git
 
 import (
+	"bytes"
 	"compress/zlib"
 	"errors"
 	"fmt"
@@ -17,13 +18,14 @@ const OBJECTS_DIRNAME = "objects"
 const REFS_HEADS_DIRNAME = "refs/heads"
 
 type Repo interface {
-	Dir() string                         // directory of the repo, the parent directory of the ".gogit" folder
-	SaveObject(object Object) error      // save the object to the object store
-	GetObject(id string) (Object, error) // get the object from the object store by id
-	AddToIndex(path string) error        // add a file to the index TODO: support multiple files
-	Commit(message string) error         // make a commit
+	Dir() string                          // directory of the repo, the parent directory of the ".gogit" folder
+	SaveObject(object Object) error       // save the object to the object store
+	GetObject(oid string) (Object, error) // get the object from the object store by id
+	AddToIndex(path string) error         // add a file to the index TODO: support multiple files
+	Commit(message string) error          // make a commit
 	GetCurrentBranch() (Branch, error)
 	Checkout(id string) error // checkout a commit
+	// GetCommit(oid string) (Commit, error)
 }
 
 // Implementation of Repo
@@ -61,8 +63,8 @@ func (r *gitRepo) SaveObject(object Object) error {
 	return nil
 }
 
-func (r *gitRepo) GetObject(id string) (Object, error) {
-	objectPath := filepath.Join(r.objectsDir(), id[:2], id[2:])
+func (r *gitRepo) GetObject(oid string) (Object, error) {
+	objectPath := filepath.Join(r.objectsDir(), oid[:2], oid[2:])
 	f, err := os.Open(objectPath)
 	if err != nil {
 		return nil, err
@@ -77,21 +79,10 @@ func (r *gitRepo) GetObject(id string) (Object, error) {
 	if err != nil {
 		return nil, err
 	}
-	// parse the bytes into an object
-	zeroByteIdx := -1
-	for i, b := range b {
-		if b == 0 {
-			zeroByteIdx = i
-			break
-		}
-	}
-	if zeroByteIdx == -1 {
-		return nil, errors.New("Malformed blob file")
-	}
-	// get the object's content
-	content := b[zeroByteIdx+1:]
-	object := NewBlob(&BlobData{Data: content})
-	return object, nil
+	buf := bytes.NewReader(b)
+	decoder := NewObjectDecoder(buf)
+	object, err := decoder.Decode(oid)
+	return object, err
 }
 
 func (r *gitRepo) AddToIndex(path string) error {
