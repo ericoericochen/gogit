@@ -49,7 +49,7 @@ func (t *TreeData) String() string {
 	s := ""
 	numEntries := len(t.Entries)
 	for i, entry := range t.Entries {
-		s += fmt.Sprintf("%o %v %v\t%v", entry.Mode, entry.ObjectType, entry.ObjectID, entry.Name)
+		s += fmt.Sprintf("%06o %v %v\t%v", entry.Mode, entry.ObjectType, entry.ObjectID, entry.Name)
 		if i != numEntries-1 {
 			s += "\n"
 		}
@@ -108,16 +108,16 @@ func NewTreeDecoder(b []byte) *TreeDecoder {
 
 func (td *TreeDecoder) Decode(oid string) (Tree, error) {
 	i := 0
-
 	entries := []TreeEntry{}
-
 	for i < len(td.b) {
 		// parse mode
-		modeBytes, err := readByteRange(td.b, i, 6)
-		i += 6
-		if err != nil {
-			return nil, MalformedTreeError
+		modeBytes := []byte{}
+		for i < len(td.b) && td.b[i] != ' ' {
+			modeBytes = append(modeBytes, td.b[i])
+			i++
 		}
+		i++ // skip pass the empty space
+
 		n, err := strconv.ParseUint(string(modeBytes), 8, 16)
 		if err != nil {
 			return nil, MalformedTreeError

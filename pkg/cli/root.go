@@ -15,6 +15,7 @@ func NewRootCmd() *cobra.Command {
 	cmd.AddCommand(newAddCmd())
 	cmd.AddCommand(newCommitCmd())
 	cmd.AddCommand(newBranchCmd())
+	cmd.AddCommand(newCheckoutCmd())
 
 	return cmd
 }
