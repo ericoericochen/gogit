@@ -3,6 +3,7 @@ package git
 import (
 	"bytes"
 	"compress/zlib"
+	"container/heap"
 	"errors"
 	"fmt"
 	"io"
@@ -18,16 +19,21 @@ const OBJECTS_DIRNAME = "objects"
 const REFS_HEADS_DIRNAME = "refs/heads"
 const REF_PREFIX = "ref: refs/heads/"
 
+// Errors
+var ErrObjectNotFound = errors.New("ErrObjectNotFound")
+var ErrCommitNotFound = errors.New("ErrCommitNotFound")
+
 type Repo interface {
 	Dir() string                          // directory of the repo, the parent directory of the ".gogit" folder
 	SaveObject(object Object) error       // save the object to the object store
 	GetObject(oid string) (Object, error) // get the object from the object store by id
+	GetCommit(oid string) (Commit, error) // get the commit by oid
 	AddToIndex(path string) error         // add a file to the index TODO: support multiple files
 	Commit(message string) error          // make a commit
 	GetCurrentBranch() (Branch, error)
 	Checkout(id string) error // checkout a commit
 	GetHead() (*Head, error)  // get the HEAD of the repo
-	// GetLastNCommits(n int) ([]Commit, error)
+	GetLastNCommits(n int) ([]Commit, error)
 	// GetCommit(oid string) (Commit, error)
 }
 
@@ -70,6 +76,9 @@ func (r *gitRepo) GetObject(oid string) (Object, error) {
 	objectPath := filepath.Join(r.objectsDir(), oid[:2], oid[2:])
 	f, err := os.Open(objectPath)
 	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, ErrObjectNotFound
+		}
 		return nil, err
 	}
 	defer f.Close()
@@ -86,6 +95,18 @@ func (r *gitRepo) GetObject(oid string) (Object, error) {
 	decoder := NewObjectDecoder(buf)
 	object, err := decoder.Decode(oid)
 	return object, err
+}
+
+func (r *gitRepo) GetCommit(oid string) (Commit, error) {
+	object, err := r.GetObject(oid)
+	if err != nil {
+		return nil, err
+	}
+	commit, ok := object.(Commit)
+	if !ok {
+		return nil, ErrCommitNotFound
+	}
+	return commit, nil
 }
 
 func (r *gitRepo) AddToIndex(path string) error {
@@ -274,6 +295,69 @@ func (r *gitRepo) GetHead() (*Head, error) {
 	}
 
 	return head, nil
+}
+
+func (r *gitRepo) GetLastNCommits(n int) ([]Commit, error) {
+	// commit ids we have visited so far
+	visitedCommits := map[string]bool{}
+
+	// heap to keep track of commits in queue
+	// popped commit is the lastest commit
+	commitHeap := &commitHeap{}
+	heap.Init(commitHeap)
+	commits := []Commit{}
+
+	// get the commit at head
+	head, err := r.GetHead()
+	if err != nil {
+		return nil, err
+	}
+
+	// no commit id
+	if head.CommitID == nil {
+		return commits, nil
+	}
+
+	// get the commit
+	tipCommit, err := r.GetCommit(*head.CommitID)
+	if err != nil {
+		return nil, err
+	}
+
+	visitedCommits[tipCommit.ID()] = true
+	heap.Push(commitHeap, tipCommit)
+
+	// graph traversal to get commits
+	for {
+		commit := heap.Pop(commitHeap).(Commit)
+		commits = append(commits, commit)
+
+		// if num commits is at `n` stop
+		if len(commits) == n {
+			break
+		}
+
+		// get the parents of the commit
+		for _, parentId := range commit.CommitData().Parents {
+			// skip commits that have are enqueued
+			if _, visited := visitedCommits[parentId]; visited {
+				continue
+			}
+			parentCommit, err := r.GetCommit(parentId)
+			if err != nil {
+				return nil, err
+			}
+			visitedCommits[parentCommit.ID()] = true
+			heap.Push(commitHeap, parentCommit)
+		}
+
+		// break if the heap is empty
+		if len(*commitHeap) == 0 {
+			break
+		}
+	}
+
+	return commits, nil
 }
 
 // Private methods
