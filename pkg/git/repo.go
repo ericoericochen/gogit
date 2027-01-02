@@ -16,6 +16,7 @@ import (
 const GOGIT_DIRNAME = ".gogit"
 const OBJECTS_DIRNAME = "objects"
 const REFS_HEADS_DIRNAME = "refs/heads"
+const REF_PREFIX = "ref: refs/heads/"
 
 type Repo interface {
 	Dir() string                          // directory of the repo, the parent directory of the ".gogit" folder
@@ -25,6 +26,8 @@ type Repo interface {
 	Commit(message string) error          // make a commit
 	GetCurrentBranch() (Branch, error)
 	Checkout(id string) error // checkout a commit
+	GetHead() (*Head, error)  // get the HEAD of the repo
+	// GetLastNCommits(n int) ([]Commit, error)
 	// GetCommit(oid string) (Commit, error)
 }
 
@@ -230,6 +233,49 @@ func (r *gitRepo) Checkout(id string) error {
 	return nil
 }
 
+func (r *gitRepo) GetHead() (*Head, error) {
+	// read the head file
+	headData, err := os.ReadFile(r.headPath())
+	if err != nil {
+		return nil, err
+	}
+	headStr := strings.TrimSpace(string(headData))
+
+	var branchPtr *string
+	var commitIdPtr *string
+	var detached bool
+
+	if strings.HasPrefix(headStr, REF_PREFIX) {
+		detached = false
+		// get the branch
+		branch, _ := strings.CutPrefix(headStr, REF_PREFIX)
+		branchPtr = &branch
+
+		// get the commit id at the branch
+		commitId, err := r.getCommitIDForBranch(branch)
+		if err != nil && !errors.Is(err, ErrNoCommitIdForBranch) {
+			return nil, err
+		}
+
+		if commitId != "" {
+			commitIdPtr = &commitId
+		}
+	} else {
+		detached = true
+		// points to commit id
+		commitIdPtr = &headStr
+	}
+
+	// check if it is a commit id or references a branchx
+	head := &Head{
+		Branch:   branchPtr,
+		CommitID: commitIdPtr,
+		Detached: detached,
+	}
+
+	return head, nil
+}
+
 // Private methods
 func (r *gitRepo) internalDir() string {
 	return filepath.Join(r.dir, GOGIT_DIRNAME)
@@ -247,6 +293,10 @@ func (r *gitRepo) indexPath() string {
 	return filepath.Join(r.internalDir(), "index")
 }
 
+func (r *gitRepo) headPath() string {
+	return filepath.Join(r.internalDir(), "HEAD")
+}
+
 func (r *gitRepo) getCurrentBranch() (string, error) {
 	headPath := filepath.Join(r.internalDir(), "HEAD")
 	data, err := os.ReadFile(headPath)
@@ -259,10 +309,16 @@ func (r *gitRepo) getCurrentBranch() (string, error) {
 	return branch, nil
 }
 
+var ErrNoCommitIdForBranch = errors.New("ErrNoCommitIdForBranch")
+
 func (r *gitRepo) getCommitIDForBranch(name string) (string, error) {
 	refPath := filepath.Join(r.refsDir(), name)
 	data, err := os.ReadFile(refPath)
+
 	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", ErrNoCommitIdForBranch
+		}
 		return "", err
 	}
 	commitID := string(data)
@@ -339,15 +395,9 @@ func isDir(path string) bool {
 	return info.IsDir()
 }
 
-func InitRepo() error {
-	// get the current working directory
-	wd, err := os.Getwd()
-	if err != nil {
-		panic(err)
-	}
-
-	// initialize the .ggit directory with objects/, refs/heads, refs/tags, index and HEAD
-	ggitDir := filepath.Join(wd, GOGIT_DIRNAME)
+func InitRepo(dir string) error {
+	// initialize the .gogit directory with objects/, refs/heads, refs/tags, index and HEAD
+	ggitDir := filepath.Join(dir, GOGIT_DIRNAME)
 	objectsDir := filepath.Join(ggitDir, "objects")
 	refsHeadsDir := filepath.Join(ggitDir, "refs/heads")
 	refsTagsDir := filepath.Join(ggitDir, "refs/tags")
@@ -376,7 +426,7 @@ func InitRepo() error {
 		return err
 	}
 
-	fmt.Println(fmt.Sprintf("Initialized empty %v repository in %v", GOGIT_DIRNAME, wd))
+	fmt.Println(fmt.Sprintf("Initialized empty %v repository in %v", GOGIT_DIRNAME, dir))
 
 	return nil
 }
